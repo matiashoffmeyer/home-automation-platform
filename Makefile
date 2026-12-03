@@ -41,6 +41,8 @@ validate: setup ## Home Assistant's own config check (offline) and the platform'
 	python3 scripts/ha_validate.py --check dups --quiet
 	python3 scripts/ha_validate.py --check placeholders --quiet
 	python3 scripts/ha_validate.py --check matter --quiet
+	python3 scripts/choose_tail_scan.py
+	python3 scripts/hazard_scan.py
 	python3 scripts/b103_scan.py
 	python3 scripts/ejerskab.py check
 	python3 scripts/ejerskab.py lint
