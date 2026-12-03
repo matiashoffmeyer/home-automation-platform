@@ -60,7 +60,7 @@ BEGGE lag.
 - **`as_timestamp(states('input_datetime.X'), 0)` er FORKERT** (naiv lokal
   streng parset som UTC) → brug **`state_attr(x, 'timestamp')`**. **Signatur:**
   et "aldrig sat"-stempel ser friskt ud mellem 02:00-02:02; fejlen bliver **+1 t
-  ved vintertid** i stedet for at forsvinde. Huset er ryddet (B121+B127).
+  ved vintertid** i stedet for at forsvinde. `hazard_scan.py` blokerer (3/12).
 - **En `input_button` står på `unknown` til det FØRSTE tryk nogensinde** →
   `not_from: [unknown, …]` på en knap-trigger sluger det tryk (cyber-Kvittér
   23/11). Skriv `not_from: [unavailable]` + `not_to: [unavailable, unknown]` (`scripts/hazard_scan.py` blokerer).
@@ -96,7 +96,7 @@ BEGGE lag.
 
 - En `variables:` der renderer bar `false`/`true` bliver en truthy STRENG →
   skriv `{{ false }}` (harmløst i `value_template`; `| default(false, true)`
-  redder det IKKE).
+  redder det IKKE; `hazard_scan.py` blokerer).
 - **Et SCRIPT-FELT der ikke sendes med i kaldet er UDEFINERET**, og `| int(0)`
   redder det ikke — hele automationen aborterer med `UndefinedError` →
   `| default(x) | int(x)` på ethvert valgfrit felt.
@@ -113,7 +113,7 @@ BEGGE lag.
   `.split()`, aborterer med `UndefinedError: ... has no attribute 'split'`). →
   split ALTID i SAMME Jinja-blok som opslaget (internt `{% set %}`), aldrig en
   separat raw-string-variabel (ramt i `packages/stue_spots.yaml`).
-- **`repeat.index0` findes IKKE** (kun `repeat.index`, 1-baseret).
+- **`repeat.index0` findes IKKE** (kun `repeat.index`, 1-baseret; `hazard_scan.py` blokerer).
 - Et ukendt attribut bliver Undefined og maskeres af forbrugerens `| int(0)`.
 - Ingen list-comprehensions · foldet `{% %}`-blok = streng · template-sensor
   name-slug SKAL matche unique_id · `%` skal IKKE escapes · ingen `exp()`, men

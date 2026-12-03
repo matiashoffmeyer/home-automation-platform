@@ -214,6 +214,17 @@ if [ -z "${PRE_COMMIT:-}" ]; then
         echo "⚠️  ⚠️  gitleaks mangler — hemmeligheds-scan SPRUNGET OVER. Byg værktøjerne: bash scripts/dev_setup.sh" >&2
     fi
 fi
+# === Check 0k: sec_scan (2026-12-03) ===
+# Det ruff's bandit-regler ikke ser: set -x/curl -v (token i transcript), curl -k,
+# http.server uden 127.0.0.1-bind (14/11), print/echo af en hemmelighed. ~1 s.
+if git diff --cached --name-only --diff-filter=ACMR | grep -qE '\.(sh|py|ya?ml)$'; then
+    SEC_OUT=$(cd "$REPO_ROOT" && python3 scripts/sec_scan.py 2>&1) || {
+        echo "" >&2
+        echo "❌ COMMIT BLOKERET: scripts/sec_scan.py" >&2
+        echo "$SEC_OUT" >&2
+        exit 1
+    }
+fi
 # Claude-værnene (secret_guard: PreToolUse; secret_leak_scan: SessionEnd) er tavse når
 # de går i stykker (fail open) → deres tests skal være grønne før de committes.
 if git diff --cached --name-only | grep -qE '^scripts/(secret_guard|secret_leak_scan|secret_set|hoejttaler_kode|install_guard)\.py$|^scripts/tests/test_(secret_|install_guard)'; then

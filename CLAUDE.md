@@ -414,8 +414,8 @@ Incident, data, reasoning: [docs/fejlklasser.md](docs/fejlklasser.md)** —
    file.** → ONE `queued` channel for the action.
 3. **Comment claims ≠ code.** A `time_pattern` backstop RE-ASSERTS its state, so
    "manual operation always wins" is false without a grace/stamp mechanism. → **Manual
-   = `context.user_id is not none`, NEVER `parent_id is none`.** Button presses carry no
-   user_id either → to count as manual, stamp them in the handler.
+   = `manuel()` in `kontekst.jinja`, NEVER `parent_id is none`** (time triggers have
+   no parent; hazard_scan blocks). Presses have no user_id → stamp in handler.
 10. **Verify findings before you "fix"** — an unnecessary fix is diff risk too. → Read
     the actual consumer code.
 16. **Entity rosters drift when devices are added** — the same list copy-pasted in many

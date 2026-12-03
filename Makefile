@@ -50,8 +50,9 @@ validate: setup ## Home Assistant's own config check (offline) and the platform'
 	python3 scripts/helpers_export.py --check-derived
 	python3 scripts/claude_rules.py check
 
-security-check: setup ## Secrets contract, then gitleaks over the full history
+security-check: setup ## Secrets contract, sec_scan, then gitleaks over the full history
 	python3 scripts/secrets_contract.py
+	python3 scripts/sec_scan.py
 	gitleaks git --redact --no-banner .
 
 ci: lint test validate security-check ## Everything CI runs

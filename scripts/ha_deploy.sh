@@ -61,7 +61,15 @@ notify() {
         -H "Content-Type: application/json" \
         -d "{\"message\":\"$msg\",\"title\":\"$title\"}" \
         "http://homeassistant.local:8123/api/services/notify/persistent_notification" >/dev/null 2>&1 || true
-    # Mobile push (best-effort, may not exist)
+    # Mobile push (best-effort, may not exist). AirBnB = SILENT (CLAUDE.md, user-spec
+    # 2026-07-13): the phone may be the guest's. Unknown mode → silent too.
+    local mode
+    mode=$(curl -s -m 10 -H "Authorization: Bearer $HA_TOKEN" \
+        "http://homeassistant.local:8123/api/states/input_select.house_mode" 2>/dev/null \
+        | python3 -c 'import json,sys; print(json.load(sys.stdin).get("state",""))' 2>/dev/null)
+    if [ "$mode" != "Normal" ] && [ "$mode" != "Home Vacation" ]; then
+        return 0
+    fi
     curl -s -X POST -H "Authorization: Bearer $HA_TOKEN" \
         -H "Content-Type: application/json" \
         -d "{\"message\":\"$msg\",\"title\":\"$title\"}" \

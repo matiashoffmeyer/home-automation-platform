@@ -660,7 +660,22 @@ incidents under dem nedenfor (#14, #25, #26, #29), ikke som nye numre.
 #35's grace-efter-sluk, knap-trigger med `not_from: unknown`, en clampet
 slider læst direkte (`CLAMPED`) og en tile-feature der ikke findes eller ikke
 passer til domænet — testet på forældrene til 4cba9c7e, 3814db27, 7d819659,
-8be6bef0.
+8be6bef0. **Runde 2 (3/12 aften):** #3's `parent_id is none` som "manuel"
+(terrasse-hold sat af controllerens egen 00:00-tænd 27/11 — time-triggede
+automationer har heller ingen parent → `custom_templates/kontekst.jinja`
+`manuel()`/`enhed()`, 11 steder rettet), `as_timestamp(states('input_datetime…'))`,
+`repeat.index0`, `variables:` med bar true/false, `automation.trigger` på et mål der
+læser `trigger.`, og house_mode `== 'Normal'` (tæller-skralde pr. fil; 6 uvurderede
+i B341). Fanger 14 fund i træet før rettelserne. Tests: `scripts/tests/test_hazard_scan.py`.
+Sikkerhed: `scripts/sec_scan.py` (set -x/curl -v/-k, http.server uden loopback,
+print/echo af en hemmelighed) + ruff S104/S113/S5xx + `serve_guard.py` (PreToolUse).
+**Runde 3 (3/12 nat):** `airbnb_push` (direkte `notify.mobile_app_*` uden house_mode-gate;
+de 4 undtagelsesfiler + knap-svar fri), `bath_off_fugt` (#21 mekanisk), og tre SKRALDER
+(`scripts/hazard_baseline.json`, tal pr. fil der kun må falde; `--freeze` sænker,
+`baseline_grew` blokerer en hånd-hævet): `light_on_echo` (14), `initial_forced` (63),
+`attr_now` (#24, 36). Harness: `scripts/scan_hook.py` — `post` kører scannene på den
+redigerede fil ved HVER Edit/Write (fundet kommer tilbage straks, ikke ved commit),
+`stop` minder om ucommittede filer fra sessionen / ikke-pushede commits (én gang).
 
 **Gamle klasser der ramte igen (19/11-3/12):**
 - **#14 / "et dyk er ikke en ende":** bad 24/11 (`10ffd7f3`) — sessionen

@@ -183,6 +183,11 @@ def fortolk(tekst):
 def main():
     arg = sys.argv[1:2]
     if arg == ["askpass"]:
+        # Kun når ssh kalder os (askpass_env sætter variablen) — kørt i hånden ville
+        # det printe passwordet i en transcript (sec_scan secret_print).
+        if os.environ.get("SSH_ASKPASS_REQUIRE") != "force":
+            print("askpass: kun til ssh (SSH_ASKPASS_REQUIRE mangler)", file=sys.stderr)
+            return 2
         print(ha_secrets.get("hoejttaler_ssh_password"))
         return 0
     if not arg or arg[0] not in HANDLINGER:

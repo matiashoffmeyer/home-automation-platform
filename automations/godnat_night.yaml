@@ -379,7 +379,29 @@
       to: "on"
       for:
         minutes: 2
+    # 2026-12-03 (#4, user: "putning skulle ha kørt!"): læsningen holdt 2 min
+    # kl 19:09:35, men kids_home kom først 19:14:34 (ankomst-detektoren) →
+    # condition fejlede, og still_target stod on uden ny flanke → ingen
+    # nedtrapning før landings-vagten 19:35. Gentjek når en gate åbner:
+    # kids_home (ankomst) og fase 1 (lys tændt).
+    - platform: state
+      entity_id: binary_sensor.kids_home
+      from: "off"
+      to: "on"
+      id: rearm
+    - platform: state
+      entity_id: input_boolean.puttelys_phase1_fired
+      from: "off"
+      to: "on"
+      id: rearm
   condition:
+    # Læse-stilstanden skal have holdt ≥ 2 min NU (trivielt for still-triggeren;
+    # last_changed nulstilles ved restart = den sikre retning).
+    - condition: template
+      value_template: >-
+        {% set s = states.binary_sensor.boernevaerelse_apollo_radar_still_target %}
+        {{ s is not none and s.state == 'on'
+           and (now() - s.last_changed).total_seconds() >= 115 }}
     - condition: state
       entity_id: input_boolean.auto_putning_enabled
       state: "on"
@@ -427,15 +449,26 @@
            >= states('input_number.boernevaerelse_putte_reading_min_cm') | float(120) }}
   action:
     - variables:
-        t_trigger: "{{ as_timestamp(now()) }}"
+        # Gentjek (rearm): læsningen begyndte FØR gaten åbnede. Har rummet været
+        # optaget uafbrudt siden still-flanken + 2 min, tæller den tid med i
+        # bekræftelsen og forkorter nedtrapningen (som Styrbar OP) — ellers fra nu.
+        t_trigger: >-
+          {% set s = states.binary_sensor.boernevaerelse_apollo_radar_still_target %}
+          {% set o = states.binary_sensor.boernevaerelse_apollo_occupancy %}
+          {% set t0 = as_timestamp(s.last_changed) + 120 if s is not none else as_timestamp(now()) %}
+          {% if trigger.id == 'rearm' and o is not none and o.state == 'on'
+                and as_timestamp(o.last_changed) <= t0 %}{{ [t0, as_timestamp(now())] | min }}
+          {% else %}{{ as_timestamp(now()) }}{% endif %}
         hold_min: "{{ states('input_number.puttelys_bekraeft_minutter') | float(10) }}"
         tom_min: "{{ states('input_number.puttelys_bekraeft_tom_minutter') | float(4) }}"
+        rest_s: >-
+          {{ [ (hold_min | float(10) * 60) - (as_timestamp(now()) - t_trigger | float), 0 ] | max | int }}
     # Bekræftelsen (se headeren): et sammenhængende tomt stræk på tom_min inden
     # for hold_min = besøg, ikke putning. Occupancy er on her (still_target har
     # stået i 2 min), så to: "off" + for: fanger hele strækket.
     - if:
         - condition: template
-          value_template: "{{ hold_min | float(0) > 0 }}"
+          value_template: "{{ hold_min | float(0) > 0 and rest_s | int(0) > 0 }}"
       then:
         - wait_for_trigger:
             - platform: state
@@ -444,7 +477,7 @@
               for:
                 seconds: "{{ (tom_min | float(4) * 60) | int }}"
           timeout:
-            seconds: "{{ (hold_min | float(10) * 60) | int }}"
+            seconds: "{{ rest_s | int }}"
           continue_on_timeout: true
         - if:
             - condition: template
