@@ -28,7 +28,16 @@
 #     er recorder-ekskluderet) strammer yderligere.
 #   - Sove-radaren taber en sovende i OVER 30 min (22:25-22:55 den 16/09), så
 #     "tomt rum" må ALDRIG nulstille tælleren om natten. Nulstilling: kl. 12
-#     og ved Dormant.
+#     og ved Dormant — og (2026-11-30) om morgenen efter godnat når døren har
+#     stået åben og vidnet været off i ≥ sove_seng_morgen_tom_minutter.
+#   - 2026-11-30: uden for godnat kræver både +1 og UD-vetoet at radaren SER
+#     nogen (+1: ved tællingen; veto: 60 s efter dørzonen).
+#   - 2026-11-30 (user-spec: "godmorgen tryk skal give lys og så skal auto bare
+#     køre resten"): GODMORGEN (Somrig kort OP dag-gren 04-18 + lang OP →
+#     script.sove_seng_godmorgen_tryk) sætter tælleren til 0 og stempler
+#     trykket. Stemplet (og alarmens `wakeup_alarm_gaaet_af_at`) er ankeret
+#     binary_sensor.sove_godmorgen_givet, der afslutter nat-vinduet resten af
+#     dagen (packages/sove_sovende_beskyttelse.yaml) — senere +1'ere spærrer ikke.
 #   - 2026-10-30: to ANKRE der kun kan hæve (godnat-knappen → ≥ 1, kl. 03 med
 #     stille entré+bad → voksne hjemme), fordi IND undertalte ved sengetid 6 af
 #     10 nætter. Se automationerne sove_seng_godnat_anker / sove_seng_nat_anker.
@@ -74,6 +83,20 @@ input_number:
     step: 10
     unit_of_measurement: "s"
     mode: slider
+  # MORGEN-EXIT (2026-11-30, se sove_seng_morgen_tom). Målt 31/10-30/11 på
+  # sove-Apolloens occupancy: huller UDEN dørzone-passage mens nogen sov
+  # (godnat eller tæller > 0), dør ÅBEN hele hullet: n=656, p90 12,6 min,
+  # p99 40, max 47,6 min; dør LUKKET: n=487, p99 49, max 67,5. Vidnet har
+  # 16 min bro, så 45 min vidne-off = ≥ 61 min uden et eneste radar-sample —
+  # 13 min over det længste målte tab af en sovende bag åben dør.
+  sove_seng_morgen_tom_minutter:
+    name: "Sengetæller: morgen-nulstil efter tomt rum (min)"
+    icon: mdi:bed-empty
+    min: 15
+    max: 180
+    step: 5
+    unit_of_measurement: "min"
+    mode: slider
 
 input_datetime:
   sove_seng_sidst_talt:
@@ -84,6 +107,13 @@ input_datetime:
   # der kom < 60 s efter en −1 — se sove_seng_ind.
   sove_seng_sidst_ind:
     name: "Sengetæller: sidste +1"
+    has_date: true
+    has_time: true
+  # Seneste godmorgen-tryk (2026-11-30). Læses af binary_sensor.
+  # sove_godmorgen_givet. 1970 = aldrig. Runtime, ikke snapshot; ryddes ved
+  # AirBnB-entry (privat morgenmønster, #16).
+  sove_seng_godmorgen_tryk:
+    name: "Sove: seneste godmorgen-tryk"
     has_date: true
     has_time: true
 
@@ -186,6 +216,28 @@ automation:
           seconds: "{{ [bliv - (as_timestamp(now()) - t0), 0] | max | int }}"
       - condition: template
         value_template: "{{ (states('sensor.sove_doerzone_stempel') | float(0)) < t0 }}"
+      # 2026-11-30 (user-bug "intet lys i soveværelset" 07:33): uden for godnat
+      # skal radaren STADIG se nogen når vi tæller. 06:48 gik den sidste ud
+      # (dørzone 06:48:04 → bad 06:48:14); et seng-sample 2 s efter gav en
+      # retur-puls, en hængende still-target opfyldte stille-kravet, og +1
+      # landede 06:50:35 i et rum radaren havde set tomt siden 06:48:56.
+      # Målt 30 døgn: 12 af 77 +1'ere havde occupancy off ved tællingen —
+      # de 11 uden for godnat fulgtes af 363-600 s off de næste 10 min (tomt
+      # rum). Om natten (godnat) uændret: dér taber radaren en der lige har
+      # lagt sig (29/11 04:32), og for lavt tal vækker nogen. unavailable =
+      # ser nogen (fejler mod den gamle adfærd, #9).
+      - if:
+          - condition: template
+            value_template: >-
+              {{ is_state('binary_sensor.godnat_common_active', 'off')
+                 and is_state('binary_sensor.sovevaerelse_apollo_occupancy', 'off') }}
+        then:
+          - service: logbook.log
+            data:
+              name: "Sengetæller"
+              message: "Indgang, men radaren ser ingen ved tællingen (morgen) — ikke talt."
+              entity_id: input_number.sove_seng_personer
+          - stop: "tomt rum ved tællingen"
       - service: input_number.set_value
         target:
           entity_id: input_number.sove_seng_personer
@@ -230,6 +282,8 @@ automation:
           {{ as_timestamp(now())
              - (state_attr('input_datetime.sove_seng_sidst_talt', 'timestamp') | float(0)) > 60 }}
     action:
+      - variables:
+          t0: "{{ as_timestamp(now()) }}"
       - wait_template: "{{ is_state('binary_sensor.entre_valhorn_occupancy', 'on') }}"
         timeout:
           seconds: 20
@@ -245,8 +299,34 @@ automation:
         timeout:
           seconds: 60
         continue_on_timeout: true
-      - condition: template
-        value_template: "{{ wait.trigger is none }}"
+      # 2026-11-30: en retur-puls beviser kun en indgang hvis nogen ER i rummet
+      # bagefter. 30/11 06:48:04 slugte en puls 2 s efter dørzonen den sidstes
+      # udgang (radaren tom fra 06:48:56). Målt 30 døgn, 130 pulser der
+      # vetoede en UD: uden for godnat havde kun 2 occupancy off 60 s efter
+      # dørzonen (29/11 19:58, 30/11 06:48), begge fulgt af 112-540 s off =
+      # tomt rum. Om natten uændret (11/07 04:22: off ved +60 s, on ved +90 s).
+      - if:
+          - condition: template
+            value_template: "{{ wait.trigger is not none }}"
+        then:
+          - if:
+              - condition: state
+                entity_id: binary_sensor.godnat_common_active
+                state: "on"
+            then:
+              - stop: "indgang (nat)"
+          - delay:
+              seconds: "{{ [t0 + 60 - as_timestamp(now()), 0] | max | int }}"
+          - if:
+              - condition: template
+                value_template: "{{ not is_state('binary_sensor.sovevaerelse_apollo_occupancy', 'off') }}"
+            then:
+              - stop: "indgang (nogen i rummet)"
+          - service: logbook.log
+            data:
+              name: "Sengetæller"
+              message: "Retur-puls, men rummet var tomt 60 s efter — talt som udgang."
+              entity_id: input_number.sove_seng_personer
       - service: input_number.set_value
         target:
           entity_id: input_number.sove_seng_personer
@@ -287,6 +367,67 @@ automation:
         data:
           value: 0
 
+  # ---------------------------------------------------------------------------
+  # MORGEN-EXIT (2026-11-30, user-bug "intet lys i soveværelset" 07:33):
+  # tælleren stod på 2 fra 06:50 til brugeren rettede den 07:34, mens begge var
+  # oppe — og bar sove_sovende_beskyttes (nat-vinduet holdes åbent af tælleren
+  # efter godnat-clear), så ALT auto-lys var spærret. Spærren havde ingen
+  # automatisk exit før kl. 12 (fejlklasse #25). Samme mønster 30 døgn:
+  # spærren overlevede godnat-clear med 41-101 min (22, 23, 27, 30/11) og 6 t
+  # (29/11).
+  # Exit = efter godnat, dør ÅBEN og dvale-vidnet off, begge i ≥ slideren
+  # (45 min vidne-off = ≥ 61 min uden et radar-sample; målt max for en sovende
+  # bag åben dør 47,6 min, se slideren). Lukket dør = brugerens søvn-indikation
+  # → aldrig her. Om natten (godnat) aldrig: dér må tomt rum ikke nulstille.
+  # Måler på last_changed — nulstilles ved restart = SENERE exit (sikker
+  # retning). time_pattern i stedet for `for:` (dør ved restart). Gælder alle
+  # house_modes: at SLIPPE en spærre er den neutrale handling for en gæst.
+  # ---------------------------------------------------------------------------
+  - id: sove_seng_morgen_tom
+    alias: "Sengetæller: nulstil om morgenen når rummet har været tomt længe"
+    mode: single
+    trigger:
+      - platform: time_pattern
+        minutes: "/5"
+    condition:
+      - condition: state
+        entity_id: input_boolean.sove_seng_taeller_enabled
+        state: "on"
+      - condition: numeric_state
+        entity_id: input_number.sove_seng_personer
+        above: 0
+      - condition: state
+        entity_id: binary_sensor.godnat_common_active
+        state: "off"
+      - condition: template
+        value_template: >-
+          {% set n = states('input_number.sove_seng_morgen_tom_minutter') | float(45) * 60 %}
+          {% set v = states.binary_sensor.sovevaerelse_dvale_vidne %}
+          {% set d = states.binary_sensor.parasoll_sovedoer %}
+          {% set c = states.input_number.sove_seng_personer %}
+          {# Også tællerens egen seneste ændring (#29): et anker/+1 der lagde
+             nogen i sengen EFTER at vidnet gik off, skal selv have N min. #}
+          {{ v is not none and d is not none and c is not none
+             and v.state == 'off' and d.state == 'on'
+             and (now() - v.last_changed).total_seconds() >= n
+             and (now() - d.last_changed).total_seconds() >= n
+             and (now() - c.last_changed).total_seconds() >= n }}
+    action:
+      - service: input_number.set_value
+        target:
+          entity_id: input_number.sove_seng_personer
+        data:
+          value: 0
+      - service: input_datetime.set_datetime
+        target:
+          entity_id: input_datetime.sove_seng_sidst_talt
+        data:
+          timestamp: "{{ as_timestamp(now()) | int }}"
+      - service: logbook.log
+        data:
+          name: "Sengetæller"
+          message: "Morgen-exit: dør åben og rummet tomt i lang tid → 0 i sengen."
+          entity_id: input_number.sove_seng_personer
 
   # ---------------------------------------------------------------------------
   # ANKRE (2026-10-30, user: "gennemgå sengetælleren og forbedr den").
@@ -394,6 +535,56 @@ automation:
           entity_id: input_number.sove_seng_personer
 
 script:
+  # GODMORGEN-TRYK (2026-11-30, user-spec: "godmorgen tryk skal give lys og så
+  # skal auto bare køre resten jo. hvis vi ikke trykker godmorgen eller alarm
+  # godmorgen så skal systemet forstå hvad vi har brug for"). ÉT anker for alle
+  # godmorgen-knapper (Somrig kort OP dag-gren + lang OP,
+  # automations/godmorgen_godnat.yaml; fejlklasse #2).
+  # Et tryk er en ERKLÆRING, ikke et gæt: ingen at beskytte → tælleren til 0
+  # og trykket stemples. Stemplet → binary_sensor.sove_godmorgen_givet, som
+  # afslutter nat-vinduet for resten af dagen (sove_sovende_beskyttelse.yaml) og
+  # løfter de mørklagte-morgen-gates (sove_alarm_morgen_lys). Vil én sove
+  # videre, er det godnat-knappen (morgen-snooze), ikke en spærre der gætter.
+  # (Erstatter n − 1-varianten fra samme morgen, c93e2ce4 — user afviste den.)
+  # 04-18 og kun familie-modes; stemplet skrives også med tælleren slået fra.
+  sove_seng_godmorgen_tryk:
+    alias: "Sove: godmorgen-tryk (ingen at beskytte, auto kører)"
+    icon: mdi:weather-sunset-up
+    mode: queued
+    sequence:
+      - condition: template
+        value_template: >-
+          {{ 4 <= now().hour < 18
+             and states('input_select.house_mode') in ['Normal', 'Home Vacation'] }}
+      - service: input_datetime.set_datetime
+        target:
+          entity_id: input_datetime.sove_seng_godmorgen_tryk
+        data:
+          timestamp: "{{ as_timestamp(now()) | int }}"
+      - if:
+          - condition: state
+            entity_id: input_boolean.sove_seng_taeller_enabled
+            state: "on"
+          - condition: numeric_state
+            entity_id: input_number.sove_seng_personer
+            above: 0
+        then:
+          - service: input_number.set_value
+            target:
+              entity_id: input_number.sove_seng_personer
+            data:
+              value: 0
+          - service: input_datetime.set_datetime
+            target:
+              entity_id: input_datetime.sove_seng_sidst_talt
+            data:
+              timestamp: "{{ as_timestamp(now()) | int }}"
+          - service: logbook.log
+            data:
+              name: "Sengetæller"
+              message: "Godmorgen-tryk → 0 i sengen (ingen at beskytte, auto kører)."
+              entity_id: input_number.sove_seng_personer
+
   # TRÆNER: brugeren siger hvor mange der ligger i sengen. Sætter tallet OG
   # logger (gæt, facit) til kalibrering.
   sove_seng_facit:

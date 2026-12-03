@@ -19,6 +19,11 @@ Den lange version (måledata, incidents): `docs/permanente_fakta.md`
   svarer `{"result":"ok"}`, alt ser rigtigt ud, og `info` melder stadig den
   GAMLE `version`.** → `cp` FØRST, så `/store/reload`, så **`update` UDEN body**.
   Verificér på `version` i `/addons/<slug>/info`, aldrig på et sundt log.
+- **`tailscale funnel --bg` uden funnel-attributten på nodens tag venter FOR
+  EVIGT på en admin** — add-on'ets `run.sh` når aldrig `exec` af serveren.
+  **Signatur: loggen slutter med "the list of allowed nodes … does not include",
+  og port 8080/8081 svarer ikke.** → `timeout 30` på kaldet (Folketing, Trail
+  Buddy); en nøgle uden tag giver en utagget node: Machines → Edit ACL tags.
 - **SSH-add-on'et kan ikke opdatere sig selv** — Supervisor svarer `403 Forbidden`
   på `/addons/a0d7b954_ssh/update` fra add-on'et selv (de andre add-ons går fint).
   → kald Core-servicen `hassio.addon_update` (`addon: a0d7b954_ssh`, `backup: true`)

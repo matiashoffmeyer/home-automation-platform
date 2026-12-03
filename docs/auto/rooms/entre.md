@@ -15,7 +15,7 @@ Search keywords: `entre`
 
 ### `automations/airbnb_mode.yaml`
 
-- **AirBnB: Dormant -> Active ved entré presence (comfort welcome)** (line 1109, mode=single)
+- **AirBnB: Dormant -> Active ved entré presence (comfort welcome)** (line 1116, mode=single)
   - Hvis huset er Dormant og guest entrer entré, tænd lys "behageligt"
 
 ### `automations/arrival.yaml`
@@ -66,7 +66,7 @@ Search keywords: `entre`
 - `binary_sensor.entre_roegalarm` — 2 refs in 2 file(s)
 - `binary_sensor.entre_sol_hold` — 5 refs in 3 file(s)
 - `binary_sensor.entre_stedfortraeder_bevaegelse` — 7 refs in 2 file(s)
-- `binary_sensor.entre_valhorn_occupancy` — 110 refs in 48 file(s)
+- `binary_sensor.entre_valhorn_occupancy` — 111 refs in 49 file(s)
 - `binary_sensor.entre_vallhorn_haengt` — 6 refs in 3 file(s)
 
 ### `button.*`
@@ -77,7 +77,7 @@ Search keywords: `entre`
 
 - `input_boolean.airbnb_velkomst_move_entre` — 3 refs in 2 file(s)
 - `input_boolean.dance_room_entre` — 5 refs in 5 file(s)
-- `input_boolean.entre_shutdown_grace` — 28 refs in 10 file(s)
+- `input_boolean.entre_shutdown_grace` — 29 refs in 10 file(s)
 - `input_boolean.entre_somrig_undo_grace` — 8 refs in 3 file(s)
 - `input_boolean.entre_valhorn_outage_alerted` — 4 refs in 2 file(s)
 - `input_boolean.entre_valhorn_stuck_alerted` — 3 refs in 1 file(s)

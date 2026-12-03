@@ -211,7 +211,10 @@ def daemon():
     log("start")
     state = {"reload": 0.0}
     while True:
-        follow(state)  # returnerer når MA-containeren stopper/genstarter
+        try:
+            follow(state)  # returnerer når MA-containeren stopper/genstarter
+        except Exception as e:  # noqa: BLE001 — B340: døde 27/11 tavst (stderr = /dev/null)
+            log(f"follow døde: {type(e).__name__}: {e}")
         time.sleep(30)
 
 

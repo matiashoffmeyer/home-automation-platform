@@ -85,6 +85,18 @@ Kendt pris:
   genforbindelse + `connect_burst_s`-starten (~1 s). Ikke lyttetestet;
   `buffer_toemninger` i /status og "Højttaler: buffer tømt" i loggen.
 
+## Crossfade kun under fest (0.1.9, 28/11)
+
+Spotify-appens "overgange" virker ikke på Connect-enheder. go-librespot har
+selv crossfade (`crossfade_duration`), men kun fast fra opstart, så huset
+patcher den (`crossfade_toggle.patch`, testene kører i Docker-buildet):
+ringbufferen er armeret når `crossfade_s` > 0, og SIGUSR1/SIGUSR2 slår selve
+overlappet til/fra uden at tabe Connect-sessionen (fra = reserve 0 = gapless,
+intet buffret lyd tabes). `GLR_CROSSFADE` bærer tilstanden over en genstart.
+HA: `/cmd/crossfade?v=1|0`, automationen `spotify_bro_crossfade_fest` holder
+`sensor.spotify_bro`'s `crossfade` mod `binary_sensor.festlys_aktiv`. Kun
+naturlige nummer-skift fader; skip/seek klipper.
+
 ## Filer
 
 | Fil | Indhold |

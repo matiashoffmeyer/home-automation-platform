@@ -119,6 +119,8 @@ DATETIME_CONFIG = {
 # input_select er som udgangspunkt RUNTIME state (room_mode, visit_stage,
 # house_mode…) og snapshottes IKKE. Kun eksplicitte konfig-selects herunder.
 SELECT_CONFIG = {
+    # Festlys-farvetema (2026-11-27) — rent brugervalg.
+    "festlys_farvetema",
     "opvasker_plan_program",  # planlagt opvask: brugerens faste program
     "mad_indkoeb_ugedag",
     # Styrbar-fjernbetjeningens to OP-handlinger (2026-08-24) —

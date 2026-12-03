@@ -22,6 +22,10 @@ Pick one or two clusters, in this order of yield:
   waits for a radar state that never comes (failure class 25; B290 was found
   this way in `who`, before any finder ran).
 - **Fresh code**: files changed in the last three days (`git log --since=3.days --name-only`).
+- **A lens from the newest failure classes** (#31-35, `grep -n "^3[1-5]\." docs/fejlklasser.md`):
+  commands whose effect nobody verifies (#31), monitors parsing a foreign
+  format (#32), detectors the house's own output can reach (#33), gates read
+  before a wait (#35). One lens per finder beats a vague "find bugs".
 - **Fix churn**: `git log --grep=fix --name-only --since=30.days | sort | uniq -c | sort -rn | head`.
 
 ## 2. Run the workflow

@@ -347,6 +347,10 @@ script:
         description: "Til logbogen, fx regnvarsel"
         required: false
         example: "regnvarsel"
+      ud:
+        description: "Hel sang/kø: fade ud over de sidste N s før stop (julemorgenen)"
+        required: false
+        example: 12
       stop_ved:
         description: "Klip: fade ud og stop så snart denne entity ikke er on"
         required: false
@@ -606,6 +610,21 @@ script:
               message: >-
                 Spillede {{ klipliste | count }} lydklip{{ ' (' ~ grund ~ ')' if grund else '' }}.
           - stop: "Lydklip færdige"
+      # En hængende Volumio-state (paused/stale playing med broens eller en gammel
+      # radios strøm) sluger MA's DLNA-afspilning: MA svarer ok, Volumio bliver
+      # på 'paused' (03/12 06:27 → 17 min stilhed). media_stop først; samme kø
+      # spillede straks efter et stop (06:39). spring_over har allerede bevist
+      # at intet reelt spiller.
+      - if:
+          - condition: template
+            value_template: "{{ states('media_player.hoejttaler') in ['paused', 'playing'] }}"
+        then:
+          - service: media_player.media_stop
+            continue_on_error: true
+            target:
+              entity_id: media_player.hoejttaler
+          - delay:
+              seconds: 2
       - service: shell_command.hoejttaler_ma_spil
         continue_on_error: true
         response_variable: ma
@@ -618,20 +637,93 @@ script:
           svar: >-
             {% set ud = ((ma.stdout | default('')) if ma is defined else '') | trim %}
             {{ (ud | from_json) if ud.startswith('{') else {} }}
-      - variables:
-          navn: "{{ (svar.navn | default(sang)) if svar is mapping else sang }}"
-          sekunder: "{{ ((svar.sekunder | default(0)) if svar is mapping else 0) | int(0) }}"
-          ok: "{{ svar is mapping and svar.ok | default(false) }}"
+      # Bevis for LYD, ikke kun MA's "ok" (03/12). Ingen lyd på 30 s (eller MA
+      # fejlede, som 01/12 "The command to the player failed") → ÉT forsøg mere
+      # efter media_stop + ma_stop.
+      - wait_template: >-
+          {{ is_state('media_player.hoejttaler', 'playing')
+             or is_state('binary_sensor.hoejttaler_spiller_reelt', 'on')
+             or is_state('binary_sensor.spotify_bro_spiller', 'on')
+             or state_attr('sensor.hoejttaler_spotify', 'myair') == true }}
+        timeout:
+          seconds: "{{ 30 if (svar is mapping and svar.ok | default(false)) else 1 }}"
+        continue_on_timeout: true
       - if:
           - condition: template
-            value_template: "{{ not ok }}"
+            value_template: "{{ not wait.completed }}"
         then:
           - service: logbook.log
             data:
               name: "Højttaler"
               message: >-
-                Sangen kunne ikke startes (ma_api.py rc={{ ma.returncode | default('?') if ma is defined else '?' }}:
-                {{ ((ma.stderr | default('') ~ ' ' ~ ma.stdout | default('')) if ma is defined else 'intet svar') | trim | truncate(160) }}).
+                Sangen startede ikke i første forsøg ({{ states('media_player.hoejttaler') }},
+                MA {{ 'ok' if (svar is mapping and svar.ok | default(false)) else 'fejlede' }}) — prøver igen.
+          - service: shell_command.hoejttaler_ma_stop
+            continue_on_error: true
+          - service: media_player.media_stop
+            continue_on_error: true
+            target:
+              entity_id: media_player.hoejttaler
+          - delay:
+              seconds: 3
+          - service: shell_command.hoejttaler_ma_spil
+            continue_on_error: true
+            response_variable: ma
+            data:
+              uri: "{{ sang }}"
+          # Opdaterer den ydre `svar` (variables-action når ydre scope, HA ≥ 2025.4);
+          # gør den det ikke, bruges første svar — samme kø, samme længde.
+          - variables:
+              svar: >-
+                {% set ud = ((ma.stdout | default('')) if ma is defined else '') | trim %}
+                {{ (ud | from_json) if ud.startswith('{') else svar }}
+          - wait_template: >-
+              {{ is_state('media_player.hoejttaler', 'playing')
+                 or is_state('binary_sensor.hoejttaler_spiller_reelt', 'on')
+                 or is_state('binary_sensor.spotify_bro_spiller', 'on')
+                 or state_attr('sensor.hoejttaler_spotify', 'myair') == true }}
+            timeout:
+              seconds: 30
+            continue_on_timeout: true
+      # Endelig dom på det højttaleren gør NU (uafhængigt af scope).
+      - wait_template: >-
+          {{ is_state('media_player.hoejttaler', 'playing')
+             or is_state('binary_sensor.hoejttaler_spiller_reelt', 'on')
+             or is_state('binary_sensor.spotify_bro_spiller', 'on')
+             or state_attr('sensor.hoejttaler_spotify', 'myair') == true }}
+        timeout:
+          seconds: 2
+        continue_on_timeout: true
+      - variables:
+          ma_ok: "{{ svar is mapping and svar.ok | default(false) }}"
+          lydloes: "{{ ma_ok and not wait.completed }}"
+          ok: "{{ wait.completed }}"
+          navn: "{{ (svar.navn | default(sang)) if svar is mapping else sang }}"
+          sekunder: "{{ ((svar.sekunder | default(0)) if svar is mapping else 0) | int(0) }}"
+      - if:
+          - condition: template
+            value_template: "{{ lydloes }}"
+        then:
+          - service: logbook.log
+            data:
+              name: "Højttaler"
+              message: >-
+                Sangen startede ikke ({{ navn }}): MA sagde ok, men højttaleren
+                spillede ikke efter 2 forsøg ({{ states('media_player.hoejttaler') }}).
+      - if:
+          - condition: template
+            value_template: "{{ not ok }}"
+        then:
+          - if:
+              - condition: template
+                value_template: "{{ not lydloes }}"
+            then:
+              - service: logbook.log
+                data:
+                  name: "Højttaler"
+                  message: >-
+                    Sangen kunne ikke startes (ma_api.py rc={{ ma.returncode | default('?') if ma is defined else '?' }}:
+                    {{ ((ma.stderr | default('') ~ ' ' ~ ma.stdout | default('')) if ma is defined else 'intet svar') | trim | truncate(160) }}).
         else:
           # Sangens længde + 5 s (MA's flow-strøm starter ~2 s efter kaldet).
           # Ukendt længde → 6 min loft. En telefon der tager over afbryder
@@ -639,8 +731,13 @@ script:
           - wait_template: >-
               {{ is_state('binary_sensor.spotify_bro_spiller', 'on')
                  or state_attr('sensor.hoejttaler_spotify', 'myair') == true }}
+            # `ud`: ventetiden slutter `ud` s før køens ende (MA starter ~2 s
+            # efter kaldet), så fade-ud'en herunder lander på slutningen.
             timeout:
-              seconds: "{{ (sekunder + 5) if sekunder > 0 else 360 }}"
+              seconds: >-
+                {% set u = [[ud | default(0) | int(0), 0] | max, 30] | min %}
+                {{ ([sekunder + 2 - u, 1] | max) if sekunder > 0 and u > 0
+                   else ((sekunder + 5) if sekunder > 0 else 360) }}
             continue_on_timeout: true
           - if:
               - condition: template
@@ -667,6 +764,24 @@ script:
                     data:
                       volume_level: "{{ vol_foer }}"
               - stop: "Spotify tog over"
+      - variables:
+          ud_s: "{{ [[ud | default(0) | int(0), 0] | max, 30] | min }}"
+          ud_v0: "{{ state_attr('media_player.hoejttaler', 'volume_level') | float(0) }}"
+      - if:
+          - condition: template
+            value_template: "{{ ok and ud_s > 0 and sekunder > 0 and ud_v0 > 0 }}"
+        then:
+          - repeat:
+              count: 10
+              sequence:
+                - delay:
+                    milliseconds: "{{ (ud_s * 100) | int }}"
+                - service: media_player.volume_set
+                  continue_on_error: true
+                  target:
+                    entity_id: media_player.hoejttaler
+                  data:
+                    volume_level: "{{ (ud_v0 * (1 - repeat.index / 10) ** 2) | round(3) }}"
       # B233 (14/10): INGEN radio-genoptagelse. Sangen spiller kun når intet
       # andet gør (spring_over ovenfor), så der er aldrig noget at give tilbage —
       # og en radio der kom tilbage efter en sang var en del af "lyd-kaosset".

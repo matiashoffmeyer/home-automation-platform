@@ -24,9 +24,9 @@ Search keywords: `stue, open_plan`
 
 ### `automations/godmorgen_godnat.yaml`
 
-- **Godnat: Børn oppe i stuen (forældre sover stadig)** (line 1229, mode=single)
+- **Godnat: Børn oppe i stuen (forældre sover stadig)** (line 1237, mode=single)
   - Weekend mornings: kids enter stue while godnat is still active.
-- **Godnat: Gendan stuelys ved godnat-slut (stue allerede beboet)** (line 1310, mode=single)
+- **Godnat: Gendan stuelys ved godnat-slut (stue allerede beboet)** (line 1318, mode=single)
   - When godnat_active clears (parents got up, godnat_auto_clear fired, or
 
 ### `automations/godnat_night.yaml`
@@ -46,9 +46,9 @@ Search keywords: `stue, open_plan`
   - Daylight fades while spisebordet er besat — spisestue-loftet kommer blidt på.
 - **Lysnet: Spisestue tænd på mørk indedag** (line 256, mode=single)
 - **Lysnet: Sofa-stue tænd ved LUX-fald** (line 328, mode=single)
-- **Lysnet: Stue sluk ved LUX-stigning** (line 823, mode=single)
+- **Lysnet: Stue sluk ved LUX-stigning** (line 838, mode=single)
   - Dagslys tilbage i open-plan mens lys står tændt — blid fade off af
-- **Lysnet: Stue/spisestue re-arm efter dagslys-sluk** (line 974, mode=single)
+- **Lysnet: Stue/spisestue re-arm efter dagslys-sluk** (line 989, mode=single)
   - Lux-præmissen bag dagslys-sluk faldt bort mens rummet stadig er optaget →
 
 ### `automations/presence_resync_on_start.yaml`
@@ -59,9 +59,9 @@ Search keywords: `stue, open_plan`
 
 - **Lysnet: Spisestue tænd** (line 17, mode=single)
 - **Lysnet: Sofa-stue tænd** (line 189, mode=single)
-- **Lysnet: Spisestue gradvis sluk** (line 403, mode=restart)
+- **Lysnet: Spisestue gradvis sluk** (line 408, mode=restart)
   - 2026-06-19 (user-spec): spisestue-loftet slukker når spisebords-Apolloen
-- **Lysnet: Sofa-stue gradvis sluk** (line 552, mode=restart)
+- **Lysnet: Sofa-stue gradvis sluk** (line 566, mode=restart)
   - 2026-06-19: sofa-lamperne slukker når sofa-Apolloen (stue_apollo) har været
 
 ### `automations/somrig_buttons.yaml`
@@ -95,8 +95,8 @@ Search keywords: `stue, open_plan`
 
 ### `binary_sensor.*`
 
-- `binary_sensor.dark_mode_stue` — 20 refs in 8 file(s)
-- `binary_sensor.filmmoerke_stue` — 20 refs in 12 file(s)
+- `binary_sensor.dark_mode_stue` — 21 refs in 9 file(s)
+- `binary_sensor.filmmoerke_stue` — 18 refs in 11 file(s)
 - `binary_sensor.godnat_spisestue_sol_under_graense` — 1 refs in 1 file(s)
 - `binary_sensor.mood_pause_stue` — 16 refs in 8 file(s)
 - `binary_sensor.open_plan_empty_for_20m` — 4 refs in 3 file(s)
@@ -113,7 +113,7 @@ Search keywords: `stue, open_plan`
 - `binary_sensor.solo_uden_for_open_plan` — 7 refs in 3 file(s)
 - `binary_sensor.spisestue_apollo_afstand_jitter` — 1 refs in 1 file(s)
 - `binary_sensor.spisestue_apollo_frossen_ghost` — 2 refs in 2 file(s)
-- `binary_sensor.spisestue_apollo_occupancy` — 29 refs in 19 file(s)
+- `binary_sensor.spisestue_apollo_occupancy` — 30 refs in 20 file(s)
 - `binary_sensor.spisestue_apollo_occupancy_filtered` — 115 refs in 41 file(s)
 - `binary_sensor.spisestue_apollo_online` — 2 refs in 1 file(s)
 - `binary_sensor.spisestue_apollo_radar_moving_target` — 12 refs in 11 file(s)
@@ -130,7 +130,7 @@ Search keywords: `stue, open_plan`
 - `binary_sensor.stue_apollo_bevaegelse_frisk` — 2 refs in 2 file(s)
 - `binary_sensor.stue_apollo_frossen_ghost` — 4 refs in 3 file(s)
 - `binary_sensor.stue_apollo_occupancy` — 24 refs in 16 file(s)
-- `binary_sensor.stue_apollo_occupancy_filtered` — 123 refs in 50 file(s)
+- `binary_sensor.stue_apollo_occupancy_filtered` — 125 refs in 50 file(s)
 - `binary_sensor.stue_apollo_online` — 2 refs in 1 file(s)
 - `binary_sensor.stue_apollo_radar_moving_target` — 10 refs in 9 file(s)
 - `binary_sensor.stue_apollo_radar_still_target` — 1 refs in 1 file(s)
@@ -141,7 +141,7 @@ Search keywords: `stue, open_plan`
 - `binary_sensor.stue_dagmorke_holdt` — 5 refs in 3 file(s)
 - `binary_sensor.stue_direkte_sol` — 15 refs in 5 file(s)
 - `binary_sensor.stue_direkte_sol_episode` — 1 refs in 1 file(s)
-- `binary_sensor.stue_film_fritaget` — 6 refs in 3 file(s)
+- `binary_sensor.stue_film_fritaget` — 5 refs in 3 file(s)
 - `binary_sensor.stue_ild_morgen_mulig` — 6 refs in 3 file(s)
 - `binary_sensor.stue_lys_on_effektiv` — 4 refs in 3 file(s)
 - `binary_sensor.stue_manuel_lys_hold` — 4 refs in 2 file(s)
@@ -165,9 +165,9 @@ Search keywords: `stue, open_plan`
 
 ### `cover.*`
 
-- `cover.gardin_spisestue_vest` — 74 refs in 22 file(s)
-- `cover.gardin_stue_syd` — 80 refs in 23 file(s)
-- `cover.gardin_stue_vest_1` — 70 refs in 22 file(s)
+- `cover.gardin_spisestue_vest` — 62 refs in 21 file(s)
+- `cover.gardin_stue_syd` — 69 refs in 22 file(s)
+- `cover.gardin_stue_vest_1` — 62 refs in 21 file(s)
 
 ### `input_boolean.*`
 
@@ -191,7 +191,7 @@ Search keywords: `stue, open_plan`
 
 ### `input_datetime.*`
 
-- `input_datetime.gardin_manual_down_spisestue_vest` — 6 refs in 4 file(s)
+- `input_datetime.gardin_manual_down_spisestue_vest` — 3 refs in 3 file(s)
 - `input_datetime.gardin_spisestue_antaget_at` — 5 refs in 1 file(s)
 - `input_datetime.open_plan_fuldt_lys_sluppet` — 3 refs in 2 file(s)
 - `input_datetime.open_plan_fuldt_lys_start` — 2 refs in 1 file(s)
@@ -322,12 +322,12 @@ Search keywords: `stue, open_plan`
 ### `light.*`
 
 - `light.spisestue_apollo_rgb_light` — 2 refs in 2 file(s)
-- `light.spisestue_loft` — 128 refs in 50 file(s)
+- `light.spisestue_loft` — 129 refs in 50 file(s)
 - `light.spisestue_pendel` — 142 refs in 42 file(s)
 - `light.stue_all` — 26 refs in 14 file(s)
 - `light.stue_apollo_rgb_light` — 5 refs in 3 file(s)
 - `light.stue_hjoernelampe` — 59 refs in 27 file(s)
-- `light.stue_hyggelampe_paere` — 24 refs in 11 file(s)
+- `light.stue_hyggelampe_paere` — 29 refs in 13 file(s)
 - `light.stue_laesehygge` — 88 refs in 38 file(s)
 - `light.stue_loft` — 2 refs in 2 file(s)
 - `light.stue_plug` — 77 refs in 27 file(s)

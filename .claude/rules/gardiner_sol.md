@@ -39,9 +39,9 @@ Den lange version (måledata, incidents): `docs/permanente_fakta.md`
 - **Terrassedøren har INTET gardin** (user 2026-10-07) → en åben terrassedør må
   aldrig spærre et gardin (en spærre på stue vest blev bygget og fjernet igen
   samme dag). **Stue vest må højst 90 % ned — der står ting under** (85 → 90 % 25/11,
-  user-målt 17,65 s fra top = `gardin_vest_ned_sekunder`, fuld = /0,9): close =
+  user-målt 17,65 s fra top = `gardin_vest_ned_sekunder`, fuld = /0,9; LÅST til ≤ 18,6 s i `ned_s()`/`fuld_s()` — bunden ≈ 19,6 s, slider 19,95 kørte Dark Mode i bund 2/12; læs ALDRIG slideren direkte): close =
   `script.gardin_vest_position(10, kun_ned)` fra den KENDTE position (står den
-  ≤ 10 %: intet — men et BRUGER-ned dér glemmer positionen,
+  ≤ 10 %: intet; et AUTOMATISK luk fra ≤ 20 % (vinter-luk) også intet, 2/12 — men et BRUGER-ned dér glemmer positionen,
   `script.gardin_vest_bruger_ned`; ukendt: re-home). Position = `pos_nu()` i
   `custom_templates/gardin_vest.jinja` (hver kørsel bogført i
   `input_text.gardin_vest_koersel`, så et stop regnes ud). **Signatur på det
@@ -53,8 +53,11 @@ Den lange version (måledata, incidents): `docs/permanente_fakta.md`
   (bærer AirBnB-tæppet: alle fire permanent), `held_luk` = auto-LUK-blokliste
   (samme minus tæppet).** **Signatur: en LUK-vej der læser `held` kan aldrig
   lukke for en gæst** (sept.: sove-gardinet 100 % oppe i 6½ nat, B123). → nyt
-  ejer-flag IND i ankeret (alle tre renderinger, #2 — åbnerne arver gratis);
-  LUK-veje læser `held_luk`, og om de kører i AirBnB er deres EGEN mode-gate.
+  ejer-flag IND i `custom_templates/gardin_hold.jinja` (ÉN makro bag alle
+  lister, 27/11 — åbnerne arver gratis); godnat-rutinerne læser `held_luk`,
+  de SELVSTÆNDIGE lukkere `held_luk_auto` (= held_luk + festholdet
+  `binary_sensor.gardin_fest_hold`); om en luk-vej kører i AirBnB er dens EGEN
+  mode-gate.
 - **Sol-indtrængnings-dybde = `(brystning+højde)/tan(elev) × cos(azimut−normal)`,
   men den formel ALENE lyver ved strøjflys:** `1/tan` → ∞ gange `cos(Δ)` → 0
   giver et plausibelt mellemtal uden lys i. **Signatur: stor dybde ved elevation

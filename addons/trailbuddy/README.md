@@ -35,7 +35,7 @@ add-on has no host ports; HA reads it on the Docker network as
   Overpass servers are busy (up to 6 h), keeps the newest 12 trips' in `trails/`, and the
   phone asks again until it answers `ready` (2026-11-19: Overpass was at capacity for hours).
 - `/api/snap/<trip_code>` (POST `{a, b}`, the route editor since 0.6.138): one leg a → b over
-  hiking trails (BRouter `hiking-mountain` on brouter.de; ≤ 60 km straight, 600 legs an hour,
+  hiking trails (BRouter `hiking-mountain` on brouter.de with roads pushed down — a paved minor road counts ×4, a main road ×7 per metre, `brouter_profile.py`, uploaded as a custom profile since 0.6.180; ≤ 60 km straight, 600 legs an hour,
   kept per leg) → `{pts: [[lat, lon, ele]], m: {path, track, street, road}}`. `/api/trails` with
   `kind: "edit"` fetches the editor's map cells (0.1°), kept apart from the trips' trails.
 - `/api/elevate/<trip_code>` (POST `{pts}`, ≤ 2000): Copernicus GLO-30 heights for the edited
@@ -49,6 +49,14 @@ add-on has no host ports; HA reads it on the Docker network as
 - `/api/hammock/<trip_code>` (v2 in 0.6.148): tree cover and distances to people along a route
   (POST `{pts}` every 25 m, then `{key}` until `ready`), and `detours`: woods up to 1 km off
   where the trail has no trees, with the path there by BRouter, so no night is treeless.
+- `/api/signal/<trip_code>` (0.6.155): estimated phone signal along a route (`signal_cov.py`).
+  POST `{pts}` every 250 m, then `{key}` until `ready` → level n/w/f/g and the best network per
+  point. Cells from OpenCelliD (CC BY-SA 4.0): its June 2024 snapshot as keyless PMTiles on
+  source.coop (ranges read per zoom-14 tile) merged by cell with its latest export (cells seen in
+  the last 18 months) from the keyless Hugging Face mirror `yuiseki/opencellid` (0.6.178: fetched
+  at start and looked for weekly, ~120 MB → 1° squares in `signal/ocid/`, ~90 MB; the two barely
+  overlap, the Lycian Way 976 → 2183 cells; merged tiles kept in `signal/cells.json`), masts from OSM, ridges
+  from GLO-30. An estimate: no operator map is open. Camps with fair+ signal get a small bonus.
 - `/api/om`, `/api/proxy`: Open-Meteo / Google Sheets / Overpass for the app.
 
 ## Install

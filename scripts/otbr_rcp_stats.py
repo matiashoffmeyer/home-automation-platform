@@ -49,6 +49,10 @@ SUP = "http://supervisor"
 ADDON = "core_openthread_border_router"
 MATTER_WS = "ws://172.30.32.1:5580/ws"
 TS = re.compile(r"^(?:(\d+)d\.)?(\d+):(\d\d):(\d\d)\.(\d+)")
+# Fra add-on 3.x (~19/11) starter hver log-linje med vægur-tid
+# ("2026-12-02 22:06:08.034+01:00 [W] …") i stedet for OT's uptime — TS matchede
+# så ingen linjer, og sensoren stod tavst på 0 i to uger (02/12).
+WALL = re.compile(r"^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d+[+-]\d\d:\d\d)")
 PEER = re.compile(r"Different partition \(peer:(\d+)")
 # Matter-noder der er parret men BEVIDST strømløse — tæller aldrig som "faldet
 # af". 498 (GRILLPLATS 0x1F2, "Stue Plug") stod her mens den lå i skuffen, var
@@ -79,6 +83,16 @@ def secs(s):
         return None
     d, h, mi, se, ms = m.groups()
     return int(d or 0) * 86400 + int(h) * 3600 + int(mi) * 60 + int(se) + int(ms) / 10 ** len(ms)
+
+
+def linje_secs(line, start_epoch):
+    """Sekunder siden OTBR-start for en log-linje — vægur- eller uptime-format."""
+    m = WALL.match(line.strip())
+    if m:
+        from datetime import datetime
+
+        return datetime.fromisoformat(m.group(1)).timestamp() - start_epoch
+    return secs(line)
 
 
 def otbr_uptime():
@@ -551,10 +565,11 @@ def main():
         return 0
     log = sup(f"/addons/{ADDON}/logs?lines=4000")
     resets, peers = [], []
+    start_epoch = time.time() - up
     for line in log.splitlines():
-        t = secs(line)
-        if t is None or t > up + 5:
-            continue  # linje fra før seneste add-on-start (uptime ældre end nu)
+        t = linje_secs(line, start_epoch)
+        if t is None or t > up + 5 or t < -5:
+            continue  # linje fra før seneste add-on-start
         if "RCP failure detected" in line:
             resets.append(t)
         m = PEER.search(line)

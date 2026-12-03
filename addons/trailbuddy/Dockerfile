@@ -7,7 +7,7 @@ RUN apk add --no-cache python3 tailscale ca-certificates
 
 # app/, trailbuddy_server.py, trees.py and dem.py are copied in by sync_app.sh from golden-repo.
 COPY app/ /app/
-COPY trailbuddy_server.py trees.py dem.py closures.py run.sh /
+COPY trailbuddy_server.py trees.py dem.py closures.py signal_cov.py brouter_profile.py run.sh /
 RUN chmod a+x /run.sh && test -f /app/index.html
 
 CMD [ "/run.sh" ]

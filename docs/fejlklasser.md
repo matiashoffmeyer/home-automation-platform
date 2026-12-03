@@ -546,6 +546,143 @@ sessioners arbejde. Tjek disse aktivt — de er billige at undgå, dyre at opdag
     afviser den bare service. (3) De øvrige bare triggers på template-
     entities står i BACKLOG B294.
 
+Review 2026-12-03 (bugs 19/11-3/12, ~80 fix-commits) gav fem nye klasser.
+Flere af dagens bugs var GAMLE klasser der ramte igen — de står som
+incidents under dem nedenfor (#14, #25, #26, #29), ikke som nye numre.
+
+31. **📣 "Kaldet svarede ok" er ikke "det skete" — en åben-sløjfe-model
+    driver fra virkeligheden, og ingen opdager det fordi intet fejler.**
+    **Incidents:** (a) julemorgen 3/12 (`04ce9f46`, `fd8a19f7`): `ma_api.py`
+    svarede ok, MA satte DLNA-strømmen, men Volumio blev stående `paused` på
+    broens gamle nummer. Scriptet ventede hele køens længde i stilhed, og
+    radio-fallback'en kom aldrig — 17 min uden lyd. Dagen før (`538cdf09`)
+    genoptog Volumio webradio i stedet for MA-strømmen. (b) Stue vest-gardinet
+    (RF, ingen positions-feedback): 24/11 troede modellen det stod på
+    luk-linjen mens det hang højere → hvert luk var en no-op, 8 RODRET-klik
+    flyttede intet (`c124225f`); 23/11 kørte close altid de fulde top→linje-
+    sekunder fra en position på 20 % → bunden (`3d7338e6`).
+    **Hvorfor usynligt:** ingen exception, ingen `unavailable`, logbogen siger
+    "startet". Fejlen findes kun i den fysiske verden.
+    **Signatur:** en bruger-klage om "intet skete"/"stilhed"/"gik i bund",
+    mens trace og logbog viser et vellykket kald. Gentagne bruger-tryk på
+    samme kommando inden for få minutter.
+    **Metode:** (1) Efter et kald hvis effekt er brugerens eneste oplevelse
+    (lyd, gardin, robot): kræv BEVIS på en kanal effekten flytter (player
+    `playing` + position der løber, effekt-W, en sensor) inden for en
+    deadline — ellers ok=false, ryd op (stop) og gå til fallback. Ét
+    genforsøg efter en hård reset (media_stop) er billigt. (2) En åben-
+    sløjfe-positions-model skal have en BRUGER-vej der glemmer modellen
+    (re-home), og automatiske kald må aldrig køre fulde sekunder fra en
+    antaget top. (3) Fallback'ens tidsbudget skal passe til detektions-
+    tiden: en fallback der kun gælder < 90 s, mens fejlen først opdages
+    efter køens længde, er dekoration.
+
+32. **🫥 En monitor der returnerer 0 når dens parser ikke matcher, er
+    umulig at skelne fra "alt er fint" — og alt nedstrøms tier med den.**
+    **Incident 2/12 (`92cb8b3d`):** OTBR-add-on'et skiftede logformat
+    (vægur `2026-12-02 22:06:08.034+01:00 [W]` i stedet for OT-uptime) ~19/11.
+    `otbr_rcp_stats`' tidsstempel-regex matchede 0/3000 linjer →
+    `sensor.otbr_rcp_resets_1t` = 0 i to uger, så ild/festlys-pausen og
+    `split_peer` aldrig kunne udløse. Dry-run efter fix: 3 resets.
+    Søster (`dade9ea3`, B252): Spotify-broen havde netkortet `enp0s25`
+    hardkodet → crash-loop på OptiPlex'en (højlydt her, men samme rod: en
+    antagelse om omverdenens FORMAT der aldrig blev tjekket ved kørsel).
+    **Signatur:** en tæller/sensor der står på præcis 0 (eller samme værdi)
+    i dagevis efter en opdatering af det den læser (add-on, firmware,
+    integration, maskine-skift), mens tilstødende signaler bevæger sig.
+    **Metode:** (1) En parser rapporterer sin MATCH-RATE (`linjer_læst`,
+    `linjer_matchet`) som attribut; 0 matchede ud af > N læste = `unavailable`
+    / push, aldrig 0. (2) Skeln "intet at tælle" fra "kunne ikke tælle" i
+    selve returværdien. (3) Efter en add-on-/firmware-opdatering: kig på
+    sensorer der læser dens log/API — står de fladt, er det mistænkeligt.
+
+33. **🪞 Huset hører/ser sig selv: en detektor hvis input inkluderer husets
+    eget output bliver selvopfyldende.** Klassen fandtes som domæne-fakta
+    (lux: egne lamper i LTR390'en; roborock: robotten ER bevægelsen) — 28/11
+    ramte den et nyt domæne. **Incidents:** (a) 09:53 (`b084134d`): musik fra
+    køkken-højttaleren = konstant "tale" for køkken-shimmen → "blik mens du
+    taler" armerede falsk og pausede Spotify. (b) 16:25 (`090aac7c`): samme
+    armering på et fjernt ansigt (61 px, gulvet 60) mens højttaleren spillede.
+    (c) 29/11 (`fc9ceb0e`): køkkenets dagslys-kanal i sekunderne om vores eget
+    spot-skift (19,8 → 71,9 → 10,3 lx) → backstoppen slukkede spots under
+    madlavning (også #14).
+    **Signatur:** falske udløsninger der klumper sig mens et af husets egne
+    aktuatorer er aktivt (højttaler spiller, lampe lige skiftet, robot kører,
+    gardin kører, ventilation på højt trin).
+    **Metode:** for hver ny detektor: "hvilke af husets egne udgange når denne
+    sensor?" — og gate/skærp den på aktuatorens state (en effektiv-sensor
+    der giver 0/højere tærskel mens aktuatoren er aktiv, ét anker som
+    `sensor.koekken_blik_tale_graense`), eller læs gaten FØR egen handling.
+
+34. **🔂 Et trin uden for `choose:` kører på HVER trigger — også
+    backstop-tikket.** **Incident 25/11 (`10ffd7f3`):** `morgenrampe_slut`'s
+    "fælles oprydning" stod nederst uden for choose'en; en choose uden match
+    fortsætter bare. Med et /1-tick og et sat stempel døde morgenrampen ≤ 60 s
+    efter hver armering — **i tre måneder** (siden 30/8). Lyset hang på
+    første trin (~5 %) uden ejer, og `nat_lysvagt_openplan` slukkede det på ét
+    tomt radar-tick mens brugeren sad i stuen.
+    **Hvorfor usynligt:** hver gren i choose'en var rigtig; oprydningen var
+    rigtig for de to udgange den var skrevet til. Featuren "virkede bare
+    ikke", og ingen sammenlignede med triggerlisten.
+    **Signatur:** en feature der aldrig når ud over sit første trin, og hvis
+    trace viser oprydnings-kaldet på tick-triggere uden at nogen gren matchede.
+    **Metode:** (1) Ethvert top-level trin efter en `choose:` skal være
+    korrekt for HVER trigger-id — ellers ind i grenene, i `default:`, eller en
+    `condition:` der kræver at en udgang faktisk gælder. (2) **`python3
+    scripts/choose_tail_scan.py`** (pre-commit) finder automations med et
+    `time_pattern`-/start-trigger og service-kald efter en choose uden
+    `default:`; bevidste står i dens ALLOWLIST med et HVORFOR.
+
+35. **⏳ En gate læst FØR en ventetid er forældet når handlingen skrives —
+    og brugerens tryk i mellemtiden bliver overskrevet.** **Incidents:**
+    (a) 27/11 (`ec349b05`): velkomstlyset læste kædens state i dørens
+    sekund; brugerens NED-tryk "sluk alt" 15:47:56 blev overskrevet af
+    velkomstens køkken-gren 15:48:00. (b) bug-hunt 20/11 (`4cba9c7e`): 5 af
+    13 "sluk alt"-tryk 7-20/11 fik lyset tændt igen 5 s-2,4 min efter —
+    grace'en blev sat EFTER gruppe-sluk'et, så hjemkomst-vejen nåede ind
+    imellem. (c) 28/11 (`e18cfa7a`): `cook_end` trigger på madlavningslys on→off og
+    læste `sensor.koekken_lyskaede_target_brightness` — der afhænger af SAMME
+    anker og gen-renderes i samme event — mens den stadig var det GAMLE mål
+    (100 %) → kæden blev stående på 254 mens målet var 40, og ingen ny
+    flanke rettede den. **Samme sekund = samme fælde:** en afledt sensor
+    læst i sin egen kildes flanke er gammel.
+    **Signatur:** en automatik-handling få sekunder efter et bruger-tryk
+    (eller en anden vejs sluk) der vender det; flere state-rækker på samme
+    lampe inden for sekunder fra to kilder (søster til #2's tids-variant).
+    **Metode:** (1) Gentjek grace/ejer/kæde-state LIGE før skrivningen, ikke
+    kun i `condition:` — enhver `delay`/`wait`/Matter-kald i mellem gør
+    condition-dommen gammel. (2) En sluk-vej sætter sin grace/stempel FØR
+    selve sluk'et, så andre veje ser den i samme sekund. (3) Skal noget
+    vente på et mål, så vent på målets state (`wait_template` med timeout),
+    ikke en fast antagelse om rækkefølgen.
+
+**Mekanisk (2026-12-03): `scripts/hazard_scan.py`** (pre-commit, blokerer) fanger
+#35's grace-efter-sluk, knap-trigger med `not_from: unknown`, en clampet
+slider læst direkte (`CLAMPED`) og en tile-feature der ikke findes eller ikke
+passer til domænet — testet på forældrene til 4cba9c7e, 3814db27, 7d819659,
+8be6bef0.
+
+**Gamle klasser der ramte igen (19/11-3/12):**
+- **#14 / "et dyk er ikke en ende":** bad 24/11 (`10ffd7f3`) — sessionen
+  sluttede på et 5,2-point fugt-dyk i en pause med vandet slukket; 4 af 38
+  sessioner slukkede lyset på en der stod derinde → faldet skal HOLDE 5 min.
+- **#25 (radar-løgn):** sengetælleren 30/11 (`4b54aba2`) — en retur-puls 2 s
+  efter dørzonen vetoede UD, og et hængende still-target talte +1 → tæller 2
+  hele morgenen, intet lys. Radiator-spøgelset tændte loftet (`558b0281`) og
+  holdt sove-occupancy oppe så morgenradioen aldrig kom (`de878d63`). En
+  gren der fyrede ÉN gang på 45 dage — forkert (`e3b76be2`).
+- **#26 (hus-bred gate på rum-scopet state):** en hængt depot-VALLHORN
+  (batteri, sidder på `on`) spærrede Dormant for hele huset (B338, `2cee0ced`).
+- **#29 (soak fra før):** forvarsler 20/11 (`6f8bea09`) — backstops målte
+  ro fra sensorens off-flanke FØR forvarslet og slukkede depot-strippen i
+  59 af 60 forvarsler.
+- **Slider ud over den fysiske grænse:** `gardin_vest_ned_sekunder` = 19,95
+  s > gardinets bund (~19,6) kørte Dark Mode i bund 2/12 (`7d819659`). En
+  slider hvis meningsfulde loft afhænger af en anden slider/fysik clampes
+  i ÉN helper (`ned_s()`), og forbrugere læser aldrig slideren direkte.
+- **`input_button` står på `unknown` til første tryk:** `not_from: [unknown]`
+  slugte cyber-Kvittér 23/11 (`3814db27`) → `.claude/rules/ha_yaml.md`.
+
 ---
 
 ## Jinja-gotchas — den fulde liste

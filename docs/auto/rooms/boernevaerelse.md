@@ -6,7 +6,7 @@ Search keywords: `boernevaerelse, bornevaerelse, boern`
 
 ## Indhold
 - [Automations](boernevaerelse.md#automations) (27)
-- [Entities](boernevaerelse.md#entities) (179)
+- [Entities](boernevaerelse.md#entities) (180)
 - [Helpers](boernevaerelse.md#helpers) (51)
 
 ---
@@ -15,7 +15,7 @@ Search keywords: `boernevaerelse, bornevaerelse, boern`
 
 ### `automations/airbnb_mode.yaml`
 
-- **AirBnB: Bloker børneværelse-lys (slukkes straks)** (line 963, mode=queued)
+- **AirBnB: Bloker børneværelse-lys (slukkes straks)** (line 970, mode=queued)
   - Undtagelse 1 (user 2026-06-30; rev. 2026-07-08 #12): BØRNEVÆRELSE må aldrig
 
 ### `automations/boern_ankomst_detekter.yaml`
@@ -71,17 +71,17 @@ Search keywords: `boernevaerelse, bornevaerelse, boern`
 
 - **Lysnet: Børneværelse tænd** (line 34, mode=single)
   - Før putte-vinduet (eller uden børn hjemme): lux-styret varm hvid. I
-- **Lysnet: Børneværelse auto-hyggelys efter bevægelse** (line 218, mode=single)
-- **Lysnet: Børneværelse adult-vækning under godnat (moving target)** (line 341, mode=single)
+- **Lysnet: Børneværelse auto-hyggelys efter bevægelse** (line 229, mode=single)
+- **Lysnet: Børneværelse adult-vækning under godnat (moving target)** (line 352, mode=single)
   - Tænder boern-loft 60% warm når en adult går ind i kids rum efter 06:00
-- **Lysnet: Børneværelse gradvis sluk** (line 447, mode=restart)
+- **Lysnet: Børneværelse gradvis sluk** (line 458, mode=restart)
   - 5-minute absence rule (private-rum standard). Stamps input_datetime.boernevaerelse_last_off
 
 ### `automations/presence_lights.yaml`
 
-- **Lysnet: Børneværelse tænd ved LUX-fald** (line 667, mode=single)
+- **Lysnet: Børneværelse tænd ved LUX-fald** (line 677, mode=single)
   - Daylight fades while børneværelse occupied — gentle light for kids.
-- **Lysnet: Børneværelse sluk ved LUX-stigning** (line 1176, mode=single)
+- **Lysnet: Børneværelse sluk ved LUX-stigning** (line 1191, mode=single)
   - Dagslys tilbage i børneværelset mens loftet står tændt — blid fade off.
 
 ### `automations/putning_auto_detect.yaml`
@@ -117,7 +117,7 @@ Search keywords: `boernevaerelse, bornevaerelse, boern`
 - `binary_sensor.boern_putte_zone_aktiv` — 4 refs in 3 file(s)
 - `binary_sensor.boern_set_i_eftermiddag` — 6 refs in 2 file(s)
 - `binary_sensor.boernevaerelse_any_lys` — 2 refs in 2 file(s)
-- `binary_sensor.boernevaerelse_apollo_occupancy` — 129 refs in 48 file(s)
+- `binary_sensor.boernevaerelse_apollo_occupancy` — 130 refs in 49 file(s)
 - `binary_sensor.boernevaerelse_apollo_online` — 1 refs in 1 file(s)
 - `binary_sensor.boernevaerelse_apollo_radar_moving_target` — 12 refs in 10 file(s)
 - `binary_sensor.boernevaerelse_apollo_radar_still_target` — 4 refs in 3 file(s)
@@ -125,6 +125,7 @@ Search keywords: `boernevaerelse, bornevaerelse, boern`
 - `binary_sensor.boernevaerelse_apollo_radar_zone_2_occupancy` — 1 refs in 1 file(s)
 - `binary_sensor.boernevaerelse_apollo_radar_zone_3_occupancy` — 1 refs in 1 file(s)
 - `binary_sensor.boernevaerelse_bevaegelse_frisk` — 7 refs in 4 file(s)
+- `binary_sensor.boernevaerelse_dag_ophold` — 3 refs in 2 file(s)
 - `binary_sensor.boernevaerelse_lys_on_effektiv` — 1 refs in 1 file(s)
 - `binary_sensor.boernevaerelse_morgen_beskyttelse_aktiv` — 10 refs in 6 file(s)
 - `binary_sensor.boernevaerelse_morgen_bevaegelse` — 2 refs in 1 file(s)

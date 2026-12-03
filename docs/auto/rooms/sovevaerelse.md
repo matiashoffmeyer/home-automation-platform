@@ -6,8 +6,8 @@ Search keywords: `sovevaerelse, sove`
 
 ## Indhold
 - [Automations](sovevaerelse.md#automations) (37)
-- [Entities](sovevaerelse.md#entities) (247)
-- [Helpers](sovevaerelse.md#helpers) (87)
+- [Entities](sovevaerelse.md#entities) (252)
+- [Helpers](sovevaerelse.md#helpers) (89)
 
 ---
 
@@ -26,16 +26,16 @@ Search keywords: `sovevaerelse, sove`
   - Somrig short release endpoint=2 (kort ned) i soveværelse.
 - **Sove-knap: kort op (aften=toggle hygge / dag=godmorgen)** (line 163, mode=restart)
   - Somrig short release endpoint=1 (kort op) i soveværelse.
-- **Sove: frigiv aften-hygge hold kl 04:00 (Manual→Auto)** (line 397, mode=single)
-- **Sove-knap: lang op (sove 80% + gardin helt op)** (line 434, mode=restart)
+- **Sove: frigiv aften-hygge hold kl 04:00 (Manual→Auto)** (line 401, mode=single)
+- **Sove-knap: lang op (sove 80% + gardin helt op)** (line 438, mode=restart)
   - Somrig long_press endpoint=1 (long op) i soveværelse. Sove til 80%
-- **Godmorgen: Auto-off ved akkumuleret aktivitet + soveværelse tomt** (line 1043, mode=single)
+- **Godmorgen: Auto-off ved akkumuleret aktivitet + soveværelse tomt** (line 1051, mode=single)
   - Sustained fælles-rum-aktivitet over slider-threshold MENS voksen-
-- **Godnat: Børn oppe i stuen (forældre sover stadig)** (line 1229, mode=single)
+- **Godnat: Børn oppe i stuen (forældre sover stadig)** (line 1237, mode=single)
   - Weekend mornings: kids enter stue while godnat is still active.
-- **Soveværelse: sengelys ved sengetid (dim, før godnat)** (line 1401, mode=single)
+- **Soveværelse: sengelys ved sengetid (dim, før godnat)** (line 1409, mode=single)
   - Tænder soveloftet svagt+varmt når en voksen går i seng om aftenen (før
-- **Soveværelse: voksen-afgang sweep (retning)** (line 1548, mode=queued)
+- **Soveværelse: voksen-afgang sweep (retning)** (line 1556, mode=queued)
   - Skriver input_text.sove_voksen_afgang når sove-Apolloens moving_distance
 
 ### `automations/godnat_auto_declare.yaml`
@@ -62,25 +62,25 @@ Search keywords: `sovevaerelse, sove`
 
 ### `automations/presence_lights.yaml`
 
-- **Lysnet: Soveværelse tænd ved LUX-fald** (line 490, mode=single)
-- **Lysnet: Soveværelse sluk ved LUX-stigning** (line 1105, mode=single)
+- **Lysnet: Soveværelse tænd ved LUX-fald** (line 495, mode=single)
+- **Lysnet: Soveværelse sluk ved LUX-stigning** (line 1120, mode=single)
   - Dagslys tilbage i soveværelset mens sove-pendlen står tændt — blid fade off.
 
 ### `automations/presence_sovevaerelse.yaml`
 
 - **Lysnet: Soveværelse tænd** (line 11, mode=single)
-- **Lysnet: Soveværelse gradvis sluk** (line 315, mode=restart)
+- **Lysnet: Soveværelse gradvis sluk** (line 326, mode=restart)
   - 5-minute absence rule (private-rum standard). Hold-alive modes respected. Fade 30s.
-- **Lysnet: Soveværelse no-motion watchdog (spøgelses-still)** (line 409, mode=single)
+- **Lysnet: Soveværelse no-motion watchdog (spøgelses-still)** (line 420, mode=single)
   - Ingen moving-target i slider-minutter mens lyset er tændt → sluk, uanset
-- **Lysnet: Soveværelse hurtig sluk når tomt + dagslys** (line 490, mode=restart)
+- **Lysnet: Soveværelse hurtig sluk når tomt + dagslys** (line 501, mode=restart)
   - 60-sek empty + lux>40 + morning → fade off sove. Catches scenarie hvor
-- **Lysnet: Soveværelse gang-early-detect pre-lys** (line 599, mode=single)
+- **Lysnet: Soveværelse gang-early-detect pre-lys** (line 610, mode=single)
   - Bevægelse i entréen tænder sove-lyset svagt+varmt når mørkt + ikke godnat,
-- **Lysnet: Soveværelse gang-early-detect hurtig-sluk** (line 765, mode=restart)
+- **Lysnet: Soveværelse gang-early-detect hurtig-sluk** (line 781, mode=restart)
   - Entré i ro + sove stadig på pre-lys + ingen bevægelse i rummet siden
-- **Lysnet: Soveværelse ryd approach-flag ved lys-sluk** (line 814, mode=single)
-- **Lysnet: Soveværelse hygge-fade (ligger stille)** (line 857, mode=restart)
+- **Lysnet: Soveværelse ryd approach-flag ved lys-sluk** (line 830, mode=single)
+- **Lysnet: Soveværelse hygge-fade (ligger stille)** (line 873, mode=restart)
   - Still-target on + ingen bevægelse i settle_delay = man ligger i sengen →
 
 ### `automations/somrig_buttons.yaml`
@@ -138,9 +138,9 @@ Search keywords: `sovevaerelse, sove`
 ### `binary_sensor.*`
 
 - `binary_sensor.dark_mode_sove` — 3 refs in 3 file(s)
-- `binary_sensor.filmmoerke_sove` — 16 refs in 8 file(s)
+- `binary_sensor.filmmoerke_sove` — 14 refs in 7 file(s)
 - `binary_sensor.mood_pause_sovevaerelse` — 3 refs in 2 file(s)
-- `binary_sensor.parasoll_sovedoer` — 22 refs in 7 file(s)
+- `binary_sensor.parasoll_sovedoer` — 23 refs in 8 file(s)
 - `binary_sensor.sove_aften_laasevindue` — 2 refs in 2 file(s)
 - `binary_sensor.sove_alarm_morgen_lys` — 14 refs in 4 file(s)
 - `binary_sensor.sove_alarm_morgen_to_oppe` — 19 refs in 6 file(s)
@@ -151,6 +151,7 @@ Search keywords: `sovevaerelse, sove`
 - `binary_sensor.sove_efterslaeb_efter_afgang` — 6 refs in 4 file(s)
 - `binary_sensor.sove_gardin_aftenluk_vindue` — 7 refs in 5 file(s)
 - `binary_sensor.sove_gardin_bad_klar` — 13 refs in 4 file(s)
+- `binary_sensor.sove_godmorgen_givet` — 4 refs in 3 file(s)
 - `binary_sensor.sove_moerke_godnat_kandidat` — 2 refs in 1 file(s)
 - `binary_sensor.sove_morgen_moerklagt` — 7 refs in 5 file(s)
 - `binary_sensor.sove_nat_vindue` — 2 refs in 1 file(s)
@@ -160,17 +161,18 @@ Search keywords: `sovevaerelse, sove`
 - `binary_sensor.sove_seng_til_doer` — 1 refs in 1 file(s)
 - `binary_sensor.sove_sovende_beskyttes` — 8 refs in 4 file(s)
 - `binary_sensor.sove_stille_krop_bag_lukket_dor` — 2 refs in 1 file(s)
-- `binary_sensor.sovevaerelse_apollo_occupancy` — 92 refs in 46 file(s)
+- `binary_sensor.sovevaerelse_apollo_occupancy` — 95 refs in 47 file(s)
 - `binary_sensor.sovevaerelse_apollo_online` — 1 refs in 1 file(s)
 - `binary_sensor.sovevaerelse_apollo_radar_moving_target` — 26 refs in 13 file(s)
 - `binary_sensor.sovevaerelse_apollo_radar_still_target` — 23 refs in 9 file(s)
 - `binary_sensor.sovevaerelse_apollo_radar_zone_1_occupancy` — 1 refs in 1 file(s)
 - `binary_sensor.sovevaerelse_apollo_radar_zone_2_occupancy` — 1 refs in 1 file(s)
 - `binary_sensor.sovevaerelse_apollo_radar_zone_3_occupancy` — 1 refs in 1 file(s)
-- `binary_sensor.sovevaerelse_dvale_vidne` — 23 refs in 10 file(s)
+- `binary_sensor.sovevaerelse_dag_ophold` — 3 refs in 2 file(s)
+- `binary_sensor.sovevaerelse_dvale_vidne` — 24 refs in 11 file(s)
 - `binary_sensor.sovevaerelse_empty_effective` — 2 refs in 1 file(s)
 - `binary_sensor.sovevaerelse_lys_on_effektiv` — 1 refs in 1 file(s)
-- `binary_sensor.sovevaerelse_morgen_beskyttelse_aktiv` — 41 refs in 17 file(s)
+- `binary_sensor.sovevaerelse_morgen_beskyttelse_aktiv` — 42 refs in 18 file(s)
 - `binary_sensor.sovevaerelse_optaget_reelt` — 7 refs in 3 file(s)
 - `binary_sensor.sovevaerelse_radiator_spoegelse` — 2 refs in 2 file(s)
 - `binary_sensor.sovevaerelse_voksne_oppe` — 5 refs in 3 file(s)
@@ -188,7 +190,7 @@ Search keywords: `sovevaerelse, sove`
 
 ### `cover.*`
 
-- `cover.gardin_sovevaerelse` — 103 refs in 25 file(s)
+- `cover.gardin_sovevaerelse` — 90 refs in 24 file(s)
 
 ### `input_boolean.*`
 
@@ -200,7 +202,7 @@ Search keywords: `sovevaerelse, sove`
 - `input_boolean.notif_sove_radar_enabled` — 1 refs in 1 file(s)
 - `input_boolean.notif_sove_radar_hjemme` — 1 refs in 1 file(s)
 - `input_boolean.notif_sove_radar_parent_a` — 1 refs in 1 file(s)
-- `input_boolean.putning_sove_active` — 26 refs in 13 file(s)
+- `input_boolean.putning_sove_active` — 23 refs in 12 file(s)
 - `input_boolean.roborock_styrbar_kort_op_sovevaerelse` — 1 refs in 1 file(s)
 - `input_boolean.roborock_styrbar_lang_op_sovevaerelse` — 1 refs in 1 file(s)
 - `input_boolean.sove_approach_lit` — 16 refs in 3 file(s)
@@ -213,7 +215,7 @@ Search keywords: `sovevaerelse, sove`
 - `input_boolean.sove_morgen_anden_krop` — 5 refs in 2 file(s)
 - `input_boolean.sove_radar_watchdog_enabled` — 2 refs in 2 file(s)
 - `input_boolean.sove_retur_enabled` — 2 refs in 2 file(s)
-- `input_boolean.sove_seng_taeller_enabled` — 15 refs in 8 file(s)
+- `input_boolean.sove_seng_taeller_enabled` — 19 refs in 9 file(s)
 - `input_boolean.sovevaerelse_manual_off_lock` — 25 refs in 9 file(s)
 - `input_boolean.sovevaerelse_morgen_beskyttelse_enabled` — 6 refs in 5 file(s)
 - `input_boolean.styrbar_lr_grace_sovevaerelse` — 3 refs in 2 file(s)
@@ -222,7 +224,7 @@ Search keywords: `sovevaerelse, sove`
 
 ### `input_datetime.*`
 
-- `input_datetime.gardin_manual_down_sove` — 9 refs in 6 file(s)
+- `input_datetime.gardin_manual_down_sove` — 6 refs in 5 file(s)
 - `input_datetime.notif_sove_radar_slut` — 1 refs in 1 file(s)
 - `input_datetime.notif_sove_radar_start` — 1 refs in 1 file(s)
 - `input_datetime.sove_aften_graense` — 7 refs in 5 file(s)
@@ -235,8 +237,9 @@ Search keywords: `sovevaerelse, sove`
 - `input_datetime.sove_radar_watchdog_last_probe` — 2 refs in 1 file(s)
 - `input_datetime.sove_radar_watchdog_last_restart` — 2 refs in 1 file(s)
 - `input_datetime.sove_retur_seng_sidst` — 3 refs in 2 file(s)
+- `input_datetime.sove_seng_godmorgen_tryk` — 5 refs in 3 file(s)
 - `input_datetime.sove_seng_sidst_ind` — 2 refs in 1 file(s)
-- `input_datetime.sove_seng_sidst_talt` — 7 refs in 2 file(s)
+- `input_datetime.sove_seng_sidst_talt` — 9 refs in 2 file(s)
 - `input_datetime.sove_seng_udgang_bevist` — 6 refs in 4 file(s)
 - `input_datetime.sove_snooze_until` — 10 refs in 3 file(s)
 - `input_datetime.sove_winddown_at` — 13 refs in 3 file(s)
@@ -291,7 +294,8 @@ Search keywords: `sovevaerelse, sove`
 - `input_number.sove_retur_seng_cm` — 6 refs in 5 file(s)
 - `input_number.sove_retur_vindue_sekunder` — 5 refs in 3 file(s)
 - `input_number.sove_seng_bliv_sekunder` — 2 refs in 2 file(s)
-- `input_number.sove_seng_personer` — 37 refs in 8 file(s)
+- `input_number.sove_seng_morgen_tom_minutter` — 2 refs in 2 file(s)
+- `input_number.sove_seng_personer` — 49 refs in 9 file(s)
 - `input_number.sove_seng_still_sekunder` — 2 refs in 2 file(s)
 - `input_number.sove_sengelys_brightness` — 2 refs in 2 file(s)
 - `input_number.sove_snooze_knap_minutter` — 3 refs in 3 file(s)
@@ -362,6 +366,7 @@ Search keywords: `sovevaerelse, sove`
 - `script.sove_lyskaede_vaekning` — 1 refs in 1 file(s)
 - `script.sove_radar_hang_probe` — 1 refs in 1 file(s)
 - `script.sove_seng_facit` — 4 refs in 1 file(s)
+- `script.sove_seng_godmorgen_tryk` — 2 refs in 1 file(s)
 - `script.sove_snooze_clear` — 2 refs in 1 file(s)
 - `script.sove_snooze_kort` — 1 refs in 1 file(s)
 - `script.sove_snooze_start` — 1 refs in 1 file(s)
@@ -461,6 +466,7 @@ Search keywords: `sovevaerelse, sove`
 - `input_datetime.sove_radar_watchdog_last_probe` (defined in `packages/sove_apollo_radar_watchdog.yaml`)
 - `input_datetime.sove_radar_watchdog_last_restart` (defined in `packages/sove_apollo_radar_watchdog.yaml`)
 - `input_datetime.sove_retur_seng_sidst` (defined in `packages/nattur_retur.yaml`)
+- `input_datetime.sove_seng_godmorgen_tryk` (defined in `packages/sove_seng_taeller.yaml`)
 - `input_datetime.sove_seng_sidst_ind` (defined in `packages/sove_seng_taeller.yaml`)
 - `input_datetime.sove_seng_sidst_talt` (defined in `packages/sove_seng_taeller.yaml`)
 - `input_datetime.sove_seng_udgang_bevist` (defined in `packages/sove_radiator_spoegelse.yaml`)
@@ -505,6 +511,7 @@ Search keywords: `sovevaerelse, sove`
 - `input_number.sove_radar_frozen_minutes` (defined in `packages/sove_apollo_radar_watchdog.yaml`)
 - `input_number.sove_retur_seng_cm` (defined in `packages/nattur_retur.yaml`)
 - `input_number.sove_seng_bliv_sekunder` (defined in `packages/sove_seng_taeller.yaml`)
+- `input_number.sove_seng_morgen_tom_minutter` (defined in `packages/sove_seng_taeller.yaml`)
 - `input_number.sove_seng_personer` (defined in `packages/sove_seng_taeller.yaml`)
 - `input_number.sove_seng_still_sekunder` (defined in `packages/sove_seng_taeller.yaml`)
 - `input_number.sove_snooze_timer` (defined in `packages/sovevaerelse_morgen_beskyttelse.yaml`)

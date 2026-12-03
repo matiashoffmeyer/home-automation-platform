@@ -165,6 +165,7 @@ Philosophy unchanged (**slow + thorough over fast**) — spend on diagnosis and 
 
 - **Classify the task FIRST:** SIMPLE (one known slider/threshold) = `< 10 tool calls, NO full-file Read`. INVESTIGATION (bug hunt/new feature) = full log/history digging. The expensive anti-pattern is a full excavation for a text fix.
 - **Context length IS the bill** (`scripts/token_audit.py`): every call re-reads the whole conversation. `autoCompactWindow` lives in `.claude/settings.json` (git). `/clear` between unrelated tasks. Pause > 1 h = context rewritten at double price → ask for `/compact` before a long physical test. Never re-read what you have.
+- **Park before you ask** (user-spec 2026-11-30; big context, answer not obviously instant): commit+push, write a handoff note `docs/parkeret/B<id>.md` (goal, status, decisions, open question, next step, NOT deployed) + one BACKLOG line, end the question with "> 1 h: `/clear` → `fortsæt B<id>`". Claude cannot `/clear` itself; no wakeup loop. `grep -n "Parkér" docs/standing_instructions.md`.
 - **NEVER save on:** log/history digging for a bug, calibration against real data, verification after deploy.
 - **Anti-patterns:** re-Reading a file you just edited · dumping raw `/api/states` instead of filtering with python/grep.
 
@@ -433,6 +434,9 @@ Incident, data, reasoning: [docs/fejlklasser.md](docs/fejlklasser.md)** —
    Signature:** a light turning OFF — or ON again ~40 s after an automation turned it
    off — shortly after a temporary owner let go. → ask the house again at handback; a
    blink/warning that `scene.create`s co-owns EVERY decision in its window (#1).
+35. **A gate read BEFORE a wait is stale at the write. Signature:** an automatic action
+    seconds after a press that reverses it. → re-check grace/owner right before the
+    write; set the grace BEFORE the off (`scripts/hazard_scan.py` blocks); a derived sensor in its source's edge is OLD.
 
 **Triggers that never fire — or fire at the worst possible moment**
 
@@ -451,6 +455,9 @@ Incident, data, reasoning: [docs/fejlklasser.md](docs/fejlklasser.md)** —
     an edge needs a time_pattern backstop, gated to an ongoing episode (stamp age < N).
 12. **Protection is added asymmetrically to sister automations.** → Giving one warning
     dedupe/grace/gate → review the siblings with the same physics.
+34. **A step after a `choose:` (no `default:`) runs on EVERY trigger — the tick too.
+    Signature:** a feature that never gets past its first step. → into the branches, or
+    require the exit in `condition:`; `scripts/choose_tail_scan.py` blocks in pre-commit.
 
 **Sensors that lie — or measure something other than their name says**
 
@@ -490,6 +497,20 @@ Incident, data, reasoning: [docs/fejlklasser.md](docs/fejlklasser.md)** —
 30. **A rescale per VALUE change (bare trigger, `ny/gammel`) multiplies a reload
     flicker — the steps do not cancel out. Signature:** lights that are on sit below
     their own on-formula after a reload. → `for:` + `not_from/not_to`; B294.
+33. **The house senses itself: a detector whose input includes our own output is
+    self-fulfilling** (music = "speech"; own lamp in lux). **Signature:** false fires clustered while one of our actuators is active.
+    → gate/raise the threshold on that actuator's state (one effective-sensor anchor).
+
+**Effects nobody verifies**
+
+31. **"The call returned ok" ≠ "it happened"** (MA ok, Volumio paused; RF curtain model
+    drifted → every close a no-op). **Signature:**
+    "nothing happened"/repeated presses while trace and logbook show success. → demand
+    proof on a channel the effect moves within a deadline, else stop + fallback; an
+    open-loop model needs a user path that forgets it (re-home).
+32. **A monitor returning 0 when its parser matches nothing looks healthy** (OTBR
+    log format, 0 for 2 weeks). **Signature:** a counter flat at 0 for days after an update of what it reads. →
+    expose the match rate; 0 matched of N read = `unavailable`, never 0.
 
 **Time, tests and traces**
 

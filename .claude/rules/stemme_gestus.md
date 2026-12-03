@@ -60,7 +60,7 @@ Den lange version (måledata, incidents): `docs/permanente_fakta.md`
   skriver SAMME stempel) og pauser Spotify/DR-radio imens
   (`script.koekken_arm_pause_hoejttaler`). En tøven > 0,45 s skærer en sætning i
   to; shimmen hører en fejlet brik igen samlet med de forrige (`samlet2-`-klip).
-  **Kameraet hænger 30 cm over users hoved → et bevidst kig læses 14-29°**; et blik MENS man taler armerer derfor med løsere vinkel.
+  **Kameraet hænger 30 cm over users hoved → et bevidst kig læses 14-29°**; et blik MENS man taler armerer derfor med løsere vinkel — men IKKE mens højttaleren spiller (musik høres som konstant tale → 21 % af ansigts-frames ≤ 26°; `sensor.koekken_blik_tale_graense` = 0, 28/11).
   **Tal: -teen/-ty forveksles akustisk** (fifteen→50, sixteen→60; 8 kHz) —
   replay med pad/norm ændrer intet → dobbelt vink ved tvetydige tal. Mishør?
   Klippene ligger i `/share/gesture_frame_shim/clips` → `scripts/stemme_replay.py`.

@@ -39,7 +39,8 @@ if [ -n "${AUTHKEY}" ] || [ -s /data/tailscale/tailscaled.state ]; then
   if bashio::config.true 'funnel'; then
     funnel_on() {
       tailscale serve reset >/dev/null 2>&1 || true   # drops every older mapping (8443 too)
-      tailscale funnel --bg --https=10000 8080 && tailscale funnel --bg --https=443 8090
+      # Without the funnel node attribute the CLI waits forever (Folketing, 26/11).
+      timeout 30 tailscale funnel --bg --https=10000 8080 && timeout 30 tailscale funnel --bg --https=443 8090
     }
     funnel_on || bashio::log.error "Funnel failed: enable HTTPS + the funnel node attribute for tag:trailbuddy in the Tailscale admin console"
     OLD="https://$(tailscale status --json | python3 -c 'import json,sys; print(json.load(sys.stdin)["Self"]["DNSName"].rstrip("."))')"

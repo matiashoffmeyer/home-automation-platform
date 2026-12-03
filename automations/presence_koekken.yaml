@@ -375,21 +375,12 @@
            and (not is_state('binary_sensor.roborock_koerer_nu', 'on')
                 or kamera or (live and fjern))
            and (live or not is_state('binary_sensor.roborock_zone_maskering', 'on')) }}
-    # B313 (2026-11-14): op-tryk-fritaget stue slipper biograf-gaten for
-    # stue + køkken (anker: binary_sensor.stue_film_fritaget).
-    - condition: template
-      value_template: >-
-        {{ not is_state('input_boolean.cinema_active', 'on')
-           or is_state('binary_sensor.stue_film_fritaget', 'on') }}
-    # 2026-08-27b: cinema_active ovenfor er SCENE-flaget og var off hele
-    # filmaftenen 27/8 — projektoren sætter den ikke. Den projektor-drevne
-    # gate er filmmoerke_koekken. Udgangen er automatisk: slukker projektoren,
-    # falder gaten, og lyskæden lyser hele tiden videre på Film-sliderne
-    # (2026-11-14: koekken_lyskaede_dark_pct / dark_session_pct — før en
-    # predark-clamp), så køkkenet aldrig står helt mørkt fordi en suppressor hænger.
-    - condition: state
-      entity_id: binary_sensor.filmmoerke_koekken
-      state: "off"
+    # 2026-11-29 (user: "køkkenlys under film i stue skal være lysere og med
+    # spots"): film spærrer IKKE længere spots her — hverken cinema_active eller
+    # filmmoerke_koekken. Madlavnings-beviset (akkumuleret central-zone-
+    # bevægelse + lux-loft + kamera/occ-vidne ovenfor) er stadig kravet, så en
+    # gennemgang efter popcorn ikke tænder dem; sluk sker på tomt felt som
+    # altid. Afløser 2026-08-27b (glare-regel) og B313-fritagelsen.
     - condition: state
       entity_id: binary_sensor.mood_pause_stue   # mood ejer open-plan som ét rum
       state: "off"
@@ -625,12 +616,13 @@
     pr. 2026-08-19g), ikke kun den centrale 0-250 cm zone. Den tidligere central-zone-sluk var for
     aggressiv: spots døde mens man lavede mad og bare trådte ud af de 250 cm
     (vask/køleskab/spisebord), selv om man tydeligvis var i køkkenet. Sluk-
-    forsinkelsen styres af slider input_number.koekken_spots_off_seconds.
+    forsinkelsen styres af slider input_number.koekken_spots_off_seconds
+    (under film: input_number.koekken_spots_off_film_seconds, via sensor.koekken_spots_off_effektiv).
     Apollo-occupancy inkluderer still-target i hele feltet → spots slukker IKKE
     mens nogen står stille i køkkenet; først når feltet faktisk er tomt.
     Backstop: hele open-plan tomt 20 min. Slukker KUN — tænder aldrig (cooking-on).
     2026-11-20 (B319): ser kameraet en krop (nu eller inden for sluk-
-    forsinkelsen) i et mørkt køkken, holdes spots tændt — undtagen ved film.
+    forsinkelsen) i et mørkt køkken, holdes spots tændt (også under film).
   mode: restart
   trigger:
     # 2026-06-28 (flicker-fix): brug `for:` på selve off-transitionen i stedet
@@ -644,7 +636,7 @@
       from: "on"
       to: "off"
       for:
-        seconds: "{{ states('input_number.koekken_spots_off_seconds') | int(10) }}"
+        seconds: "{{ states('sensor.koekken_spots_off_effektiv') | int(10) }}"
       id: field_clear
     # 2026-08-28b: se noten ved lyskædens 'doed' — uden `from:` er
     # `unavailable → on` en gyldig flanke, og et template.reload sender hver
@@ -672,17 +664,10 @@
                     and c is not none and c.state == 'on'
                     and (now() - c.last_changed).total_seconds() < 120) }}
       for:
-        seconds: "{{ states('input_number.koekken_spots_off_seconds') | int(10) }}"
+        seconds: "{{ states('sensor.koekken_spots_off_effektiv') | int(10) }}"
       id: rearm
-    # 2026-08-27b (user-valg): spottene er onoff — de kan ikke dæmpes med, så
-    # under film er den eneste måde at fjerne deres glare fra lærredet at
-    # slukke dem. Lyskæden bliver stående (på Film-sliderne, 2026-11-14), så
-    # køkkenet ikke bliver bælgmørkt for den der henter popcorn.
-    - platform: state
-      entity_id: binary_sensor.filmmoerke_koekken
-      from: "off"
-      to: "on"
-      id: film
+    # 2026-11-29: film slukker ikke længere spots (user: spots under film i
+    # køkkenet) — den gamle `film`-trigger er væk; tomt felt slukker som altid.
     # 2026-08-29 (user-incident, cause-agnostisk net): alle tre veje ovenfor —
     # og anomali-vagtens 45 min — kræver et UBRUDT hul i en sensor der flapper
     # 300-450 gange i timen. Svigter filteret, findes hullet ikke, og spots kan
@@ -730,7 +715,7 @@
           value_template: "{{ trigger.id == 'boot' }}"
       then:
         - delay:
-            seconds: "{{ (states('input_number.koekken_spots_off_seconds') | int(10)) + 30 }}"
+            seconds: "{{ (states('sensor.koekken_spots_off_effektiv') | int(10)) + 30 }}"
     # Restored last_changed = boot-tidspunktet, så "ingen flanke i sluk-
     # forsinkelsen" er målt på observeret tid efter boot, ikke på den genskabte.
     - condition: template
@@ -741,7 +726,7 @@
                and is_state('input_boolean.open_plan_fuldt_lys', 'off')
                and is_state(o, 'off')
                and (now() - states[o].last_changed).total_seconds()
-                   >= (states('input_number.koekken_spots_off_seconds') | int(10))) }}
+                   >= (states('sensor.koekken_spots_off_effektiv') | int(10))) }}
     # 2026-11-20 (B319, user-spec: "the camera only views the kitchen and only
     # parts of it. the spots shouldnt turn off if the camera can see a human
     # and its dark enough"): kameraet ser kun køkken, så en krop i billedet ER
@@ -749,8 +734,7 @@
     # kameraet ser en krop nu (loft 120 s, #25) eller så inden for sluk-
     # forsinkelsen, kameraet er gyldigt og køkkenet er mørkt nok (SAMME regel
     # som tænd-vejens lux-gate — ret begge, #2). Kameraets FRAVÆR beviser intet
-    # (det ser kun en del af køkkenet). Film er undtaget: den sluk er en bevidst
-    # glare-regel, ikke et presence-gæt. Re-arm: `rearm`-triggeren slukker N s
+    # (det ser kun en del af køkkenet). Re-arm: `rearm`-triggeren slukker N s
     # efter kameraets sidste krop, hvis radaren stadig siger tomt (#4).
     # Simuleret på 10 døgn: 11 sluk med krop i billedet → 4 sluk→tænd-flimmer
     # undgået, 5 forsinket 6-15 s, 0 hængt; kamera-falske 23/2334.
@@ -758,10 +742,9 @@
         - condition: template
           value_template: >-
             {% set c = states.binary_sensor.koekken_kamera_krop %}
-            {% set n = states('input_number.koekken_spots_off_seconds') | int(10) %}
+            {% set n = states('sensor.koekken_spots_off_effektiv') | int(10) %}
             {% set alder = (now() - c.last_changed).total_seconds() if c is not none else 9999 %}
-            {{ trigger.id != 'film'
-               and is_state('input_boolean.koekken_kamera_krop_enabled', 'on')
+            {{ is_state('input_boolean.koekken_kamera_krop_enabled', 'on')
                and is_state('binary_sensor.koekken_kamera_krop_gyldig', 'on')
                and (states('sensor.koekken_dagslys_lx') | float(50))
                    < (states('sensor.koekken_spots_lux_gate_effektiv')
@@ -787,15 +770,14 @@
       data:
         name: "Køkken madlavnings-lys"
         message: >
-          Spots slukket ({{ 'køkken tomt ' ~ states('input_number.koekken_spots_off_seconds') ~ ' s'
+          Spots slukket ({{ 'køkken tomt ' ~ states('sensor.koekken_spots_off_effektiv') ~ ' s'
           if trigger.id == 'field_clear'
           else ('re-arm: tændt i tomt køkken' if trigger.id == 'rearm'
           else ('HA-genstart: feltet tomt efter boot' if trigger.id == 'boot'
-          else ('film startede (onoff kan ikke dæmpes)' if trigger.id == 'film'
           else (('hæng-backstop: feltet kun '
                  ~ (states('sensor.koekken_felt_aktiv_30m') | float(0) | round(1))
                  ~ ' % aktivt i 30 min') if trigger.id == 'hang'
-          else 'open-plan tomt 20 min (backstop)')))) }}).
+          else 'open-plan tomt 20 min (backstop)'))) }}).
 
 # ===========================================================================
 # Køkken-spots DAGSLYS-sluk (2026-08-19f, user-spec "samme kontrol over alle rum")
@@ -839,6 +821,7 @@
     # flanke. Backstoppen re-evaluerer; conditions gør den til en no-op ellers.
     - platform: time_pattern
       minutes: "/15"
+      id: backstop
   condition:
     - condition: state
       entity_id: switch.koekken_spots
@@ -850,6 +833,29 @@
         {% set thr = states('sensor.koekken_spots_dagslys_sluk_effektiv') | float(0) %}
         {{ thr > 0 and (states('sensor.koekken_dagslys_lx') | float(0)) > thr }}
   action:
+    # 2026-11-29: backstoppen læste ÉN øjebliksaflæsning. koekken_dagslys_lx er
+    # ubrugelig i sekunderne omkring vores eget skift (spots tændt 11:43:48 →
+    # 19,8 → 71,9 i 18 s → 10,3 → 35,2): :45-tikket ramte toppen og slukkede
+    # spots over hovedet på en der lavede mad (tændt igen 47 s senere). Kun
+    # template-grenen har et for:-vindue → backstoppen skal selv bevise
+    # "vedvarende": lux må ikke dyppe under tærsklen i 60 s efter tikket.
+    - choose:
+        - conditions:
+            - condition: template
+              value_template: "{{ trigger is defined and trigger.id | default('') == 'backstop' }}"
+          sequence:
+            - wait_template: >-
+                {% set thr = states('sensor.koekken_spots_dagslys_sluk_effektiv') | float(0) %}
+                {{ not (thr > 0 and (states('sensor.koekken_dagslys_lx') | float(0)) > thr) }}
+              timeout: "00:01:00"
+              continue_on_timeout: true
+            - condition: template
+              value_template: "{{ not wait.completed }}"
+            - condition: state
+              entity_id: switch.koekken_spots
+              state: "on"
+            - condition: template
+              value_template: "{{ not is_state('input_select.room_mode_koekken', 'Manual') }}"
     - service: switch.turn_off
       target:
         entity_id: switch.koekken_spots

@@ -14,6 +14,13 @@ for højt end for lavt. Den rigtige regning: console.anthropic.com → Usage.
 Modellen sættes i Anthropic-integrationen (ai_task-subentry'en, 2026-11-04:
 claude-haiku-4-5, thinking slået fra). Skiftes den, ret MODEL herunder.
 
+Web-opgaven (2026-11-30, user: "haiku må bruge usage credits"): subentry'en
+"Claude AI Task Web" (ai_task.claude_ai_task_web, claude-haiku-5-5, web_search +
+web_fetch, 12000 max_tokens) bruges KUN til at splitte store love ad
+(folketing.py opdel). Månedsloftet gælder også den (user 2026-11-30: "månedsloft
+på 10kr skal gælde stadig!"); regnskabet og loft-tjekket lægger et fast tillæg
+til for de hentede sider (WEB_TILLAEG_IND), som svaret ikke oplyser.
+
 Kommandoer (packages/ai_forbrug.yaml):
   status [formål]   JSON til command_line-sensorerne sensor.ai_udgift[_<formål>]
                     (state = kr i alt, total_increasing → statistik-grafer)
@@ -43,6 +50,10 @@ E_LOFT = "input_number.ai_loft_kr_maaned"
 LOFT_DEFAULT = 10.0
 
 MODEL = "claude-haiku-4-5"
+WEB_ENTITY = "ai_task.claude_ai_task_web"
+WEB_MODEL = "claude-haiku-5-5"
+WEB_TILLAEG_IND = 80000
+WEB_FEJL_UD = 12000  # anslået output i et fejlet web-kald (ramte max_tokens 12000, 30/11)  # tokens: søgeresultater + hentede PDF'er, anslået højt
 # USD pr. million tokens (ind, ud). Ukendt model → Sonnet-pris (hellere for højt).
 PRISER = {
     "claude-haiku-4-5": (1.0, 5.0),
@@ -117,39 +128,69 @@ def loft_kr():
 
 def ai_entity():
     ids = sorted(
-        s["entity_id"] for s in _ha("GET", "/api/states") if s["entity_id"].startswith("ai_task.")
+        s["entity_id"]
+        for s in _ha("GET", "/api/states")
+        if s["entity_id"].startswith("ai_task.") and s["entity_id"] != WEB_ENTITY
     )
     if not ids:
         raise RuntimeError("ingen ai_task-entity i HA")
     return ids[0]
 
 
-def generer(formaal, instruktioner, struktur=None, timeout=120):
+def generer(formaal, instruktioner, struktur=None, timeout=120, web=False):
     """Ét ai_task-kald. Loftet tjekkes FØR (månedens forbrug + dette kalds
     anslåede input), og kaldet skrives i regnskabet bagefter — også når svaret
-    ikke kan bruges, for det er betalt alligevel."""
+    ikke kan bruges, for det er betalt alligevel. web=True: web-opgaven (samme
+    loft, med de hentede siders anslåede tokens i tjekket)."""
+    model = WEB_MODEL if web else MODEL
     m = maaned_nu()
     brugt = sum(p.get("kr", 0) for p in laes() if p.get("tid", "")[:7] == m)
     loft = loft_kr()
-    if brugt + kr(MODEL, *anslaa(len(instruktioner), 0)) > loft:
+    ti0, tu0 = anslaa(len(instruktioner), 0)
+    if web:
+        ti0, tu0 = ti0 + WEB_TILLAEG_IND, 4000  # 2,4-3,9k tokens svar målt 30/11 (L 73)
+    if brugt + kr(model, ti0, tu0) > loft:
         raise AiLoft(f"månedens AI-loft {loft:.0f} kr er nået ({brugt:.2f} kr brugt)")
-    payload = {"task_name": formaal, "entity_id": ai_entity(), "instructions": instruktioner}
+    payload = {
+        "task_name": formaal,
+        "entity_id": WEB_ENTITY if web else ai_entity(),
+        "instructions": instruktioner,
+    }
     if struktur:
         payload["structure"] = struktur
-    svar = _ha("POST", "/api/services/ai_task/generate_data?return_response", payload, timeout)
+    try:
+        svar = _ha("POST", "/api/services/ai_task/generate_data?return_response", payload, timeout)
+    except Exception:
+        # Et web-kald der fejler (fx "output token limit", 30/11) har hentet sider
+        # og skrevet et svar — det er betalt og skal tælle i loftet.
+        if web:
+            skriv(
+                {
+                    "tid": datetime.now(TZ).isoformat(timespec="seconds"),
+                    "formaal": formaal.split()[0],
+                    "model": model,
+                    "fejl": True,
+                    "tok_ind": ti0,
+                    "tok_ud": WEB_FEJL_UD,
+                    "kr": round(kr(model, ti0, WEB_FEJL_UD), 5),
+                }
+            )
+        raise
     data = (svar.get("service_response") or {}).get("data")
     ud_tekst = data if isinstance(data, str) else json.dumps(data, ensure_ascii=False)
     ti, tu = anslaa(len(instruktioner), len(ud_tekst or ""))
+    if web:
+        ti += WEB_TILLAEG_IND
     skriv(
         {
             "tid": datetime.now(TZ).isoformat(timespec="seconds"),
             "formaal": formaal.split()[0],
-            "model": MODEL,
+            "model": model,
             "tegn_ind": len(instruktioner),
             "tegn_ud": len(ud_tekst or ""),
             "tok_ind": ti,
             "tok_ud": tu,
-            "kr": round(kr(MODEL, ti, tu), 5),
+            "kr": round(kr(model, ti, tu), 5),
         }
     )
     return data

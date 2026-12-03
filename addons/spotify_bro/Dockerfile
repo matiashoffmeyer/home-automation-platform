@@ -8,10 +8,16 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends libflac-dev libmpg123-dev libasound2-dev libogg-dev libvorbis-dev pkg-config \
     && rm -rf /var/lib/apt/lists/*
 ENV GOTOOLCHAIN=local CGO_ENABLED=1
+# House patch: crossfade switchable at runtime (SIGUSR1 on / SIGUSR2 off,
+# GLR_CROSSFADE=0 starts off) so it can follow the party mode without
+# restarting the Connect session. Its tests run in the build.
+COPY crossfade_toggle.patch /tmp/crossfade_toggle.patch
 RUN curl -fsSL -o /tmp/src.tgz "https://github.com/devgianlu/go-librespot/archive/${LIBRESPOT_COMMIT}.tar.gz" \
     && echo "${LIBRESPOT_SRC_SHA256}  /tmp/src.tgz" | sha256sum -c - \
     && mkdir /src && tar -xzf /tmp/src.tgz -C /src --strip-components=1 \
     && cd /src \
+    && git apply /tmp/crossfade_toggle.patch \
+    && go test -tags test_unit ./player/ \
     && go build -trimpath -ldflags "-s -w -X github.com/devgianlu/go-librespot.version=v0.10.5-${LIBRESPOT_COMMIT}" -o /go-librespot ./cmd/daemon \
     && test -x /go-librespot
 

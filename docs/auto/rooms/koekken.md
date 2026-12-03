@@ -6,8 +6,8 @@ Search keywords: `koekken, kokken`
 
 ## Indhold
 - [Automations](koekken.md#automations) (9)
-- [Entities](koekken.md#entities) (273)
-- [Helpers](koekken.md#helpers) (42)
+- [Entities](koekken.md#entities) (280)
+- [Helpers](koekken.md#helpers) (43)
 
 ---
 
@@ -29,12 +29,12 @@ Search keywords: `koekken, kokken`
 - **Lysnet: Køkken tænd** (line 32, mode=single)
 - **Lysnet: Køkken-spots ved madlavning (central zone + lux-gated)** (line 196, mode=single)
   - 2026-06-17 (item 1 user-spec, omlagt): tænd KUN køkken-spots
-- **Lysnet: Køkken-spots sluk (køkken tomt)** (line 620, mode=restart)
+- **Lysnet: Køkken-spots sluk (køkken tomt)** (line 611, mode=restart)
   - 2026-06-17 rev.2 (user-spec "wider zone only"): spots slukker når man
-- **Lysnet: Køkken-spots sluk ved dagslys** (line 821, mode=single)
+- **Lysnet: Køkken-spots sluk ved dagslys** (line 803, mode=single)
   - Slukker switch.koekken_spots når køkkenets egen lux har ligget over
-- **Lysnet: Køkken-lyskæde sluk (køkken tomt / lys stiger)** (line 885, mode=restart)
-- **Lysnet: Køkken-session slut (tomt X min / godnat / væk)** (line 1164, mode=restart)
+- **Lysnet: Køkken-lyskæde sluk (køkken tomt / lys stiger)** (line 891, mode=restart)
+- **Lysnet: Køkken-session slut (tomt X min / godnat / væk)** (line 1170, mode=restart)
   - Afslut madlavnings-sessionen (input_boolean.koekken_session_active) når
 
 ---
@@ -59,7 +59,9 @@ Search keywords: `koekken, kokken`
 ### `binary_sensor.*`
 
 - `binary_sensor.festlys_frost_koekken_i_brug` — 2 refs in 1 file(s)
-- `binary_sensor.filmmoerke_koekken` — 12 refs in 2 file(s)
+- `binary_sensor.festlys_koekken_normal` — 15 refs in 5 file(s)
+- `binary_sensor.festlys_koekken_ophold` — 2 refs in 1 file(s)
+- `binary_sensor.filmmoerke_koekken` — 11 refs in 2 file(s)
 - `binary_sensor.koekken_apollo_afstand_jitter` — 1 refs in 1 file(s)
 - `binary_sensor.koekken_apollo_bevaegelse_frisk` — 3 refs in 2 file(s)
 - `binary_sensor.koekken_apollo_central_zone` — 6 refs in 3 file(s)
@@ -68,7 +70,7 @@ Search keywords: `koekken, kokken`
 - `binary_sensor.koekken_apollo_naer_bekraeftet` — 2 refs in 1 file(s)
 - `binary_sensor.koekken_apollo_naer_kandidat` — 4 refs in 1 file(s)
 - `binary_sensor.koekken_apollo_occupancy` — 33 refs in 18 file(s)
-- `binary_sensor.koekken_apollo_occupancy_filtered` — 113 refs in 43 file(s)
+- `binary_sensor.koekken_apollo_occupancy_filtered` — 114 refs in 43 file(s)
 - `binary_sensor.koekken_apollo_online` — 2 refs in 1 file(s)
 - `binary_sensor.koekken_apollo_radar_moving_target` — 19 refs in 12 file(s)
 - `binary_sensor.koekken_apollo_radar_still_target` — 2 refs in 2 file(s)
@@ -81,12 +83,12 @@ Search keywords: `koekken, kokken`
 - `binary_sensor.koekken_bevaegelse_raa` — 2 refs in 1 file(s)
 - `binary_sensor.koekken_dvale_vidne` — 3 refs in 3 file(s)
 - `binary_sensor.koekken_hjemkomstlys` — 1 refs in 1 file(s)
-- `binary_sensor.koekken_kamera_krop` — 13 refs in 5 file(s)
+- `binary_sensor.koekken_kamera_krop` — 14 refs in 6 file(s)
 - `binary_sensor.koekken_kamera_krop_gyldig` — 3 refs in 3 file(s)
 - `binary_sensor.koekken_kamera_vaagen` — 6 refs in 3 file(s)
 - `binary_sensor.koekken_lys_on_effektiv` — 2 refs in 2 file(s)
 - `binary_sensor.koekken_lyskaede_laant` — 4 refs in 3 file(s)
-- `binary_sensor.koekken_lyskaede_lux_ok` — 6 refs in 4 file(s)
+- `binary_sensor.koekken_lyskaede_lux_ok` — 7 refs in 5 file(s)
 - `binary_sensor.koekken_lyskaede_scene_laan` — 5 refs in 2 file(s)
 - `binary_sensor.koekken_maaltidslys` — 7 refs in 3 file(s)
 - `binary_sensor.koekken_madlavningslys` — 33 refs in 8 file(s)
@@ -115,7 +117,8 @@ Search keywords: `koekken, kokken`
 
 ### `input_boolean.*`
 
-- `input_boolean.dance_room_koekken` — 13 refs in 6 file(s)
+- `input_boolean.dance_room_koekken` — 16 refs in 6 file(s)
+- `input_boolean.festlys_koekken_normal_ved_ophold` — 3 refs in 2 file(s)
 - `input_boolean.koekken_arm_pause_hoejttaler_enabled` — 2 refs in 2 file(s)
 - `input_boolean.koekken_blik_arm_enabled` — 3 refs in 3 file(s)
 - `input_boolean.koekken_cooking_ramp` — 4 refs in 3 file(s)
@@ -139,8 +142,9 @@ Search keywords: `koekken, kokken`
 - `input_number.koekken_blik_ansigt_score` — 1 refs in 1 file(s)
 - `input_number.koekken_blik_frames` — 1 refs in 1 file(s)
 - `input_number.koekken_blik_frontal_max` — 1 refs in 1 file(s)
+- `input_number.koekken_blik_musik_min_ansigt_px` — 2 refs in 2 file(s)
 - `input_number.koekken_blik_taerskel_grader` — 2 refs in 2 file(s)
-- `input_number.koekken_blik_tale_taerskel_grader` — 1 refs in 1 file(s)
+- `input_number.koekken_blik_tale_taerskel_grader` — 2 refs in 2 file(s)
 - `input_number.koekken_cooking_aggressiveness` — 2 refs in 2 file(s)
 - `input_number.koekken_dvale_vidne_sekunder` — 2 refs in 2 file(s)
 - `input_number.koekken_g0_move` — 2 refs in 2 file(s)
@@ -212,7 +216,8 @@ Search keywords: `koekken, kokken`
 - `input_number.koekken_spots_dagslys_sluk_lux` — 6 refs in 4 file(s)
 - `input_number.koekken_spots_hang_pct` — 2 refs in 2 file(s)
 - `input_number.koekken_spots_lux_threshold` — 7 refs in 4 file(s)
-- `input_number.koekken_spots_off_seconds` — 11 refs in 3 file(s)
+- `input_number.koekken_spots_off_film_seconds` — 3 refs in 3 file(s)
+- `input_number.koekken_spots_off_seconds` — 6 refs in 4 file(s)
 - `input_number.koekken_spots_ramp_pct` — 2 refs in 2 file(s)
 - `input_number.koekken_still_ghost_sekunder` — 4 refs in 2 file(s)
 - `input_number.koekken_taend_bevaegelse_min_sekunder` — 3 refs in 2 file(s)
@@ -221,14 +226,14 @@ Search keywords: `koekken, kokken`
 
 ### `input_select.*`
 
-- `input_select.room_mode_koekken` — 37 refs in 22 file(s)
+- `input_select.room_mode_koekken` — 38 refs in 22 file(s)
 
 ### `input_text.*`
 
 - `input_text.koekken_apollo_last_flap` — 1 refs in 1 file(s)
 - `input_text.koekken_gate_flapcount` — 1 refs in 1 file(s)
 - `input_text.koekken_gate_floors` — 1 refs in 1 file(s)
-- `input_text.koekken_gestus_alarm` — 20 refs in 8 file(s)
+- `input_text.koekken_gestus_alarm` — 19 refs in 7 file(s)
 - `input_text.koekken_gestus_alarm_rum` — 5 refs in 1 file(s)
 - `input_text.koekken_gestus_nedtael` — 17 refs in 4 file(s)
 - `input_text.koekken_gestus_pending` — 7 refs in 3 file(s)
@@ -243,7 +248,7 @@ Search keywords: `koekken, kokken`
 
 - `light.koekken_apollo_rgb_light` — 13 refs in 5 file(s)
 - `light.koekken_loft` — 2 refs in 2 file(s)
-- `light.koekken_lyskaede` — 196 refs in 47 file(s)
+- `light.koekken_lyskaede` — 200 refs in 47 file(s)
 - `light.koekken_room` — 11 refs in 8 file(s)
 
 ### `number.*`
@@ -279,7 +284,7 @@ Search keywords: `koekken, kokken`
 - `script.koekken_gestus_set_signal` — 2 refs in 2 file(s)
 - `script.koekken_gestus_telefon_alarm` — 2 refs in 1 file(s)
 - `script.koekken_gestus_telefon_timer` — 2 refs in 1 file(s)
-- `script.koekken_lyskaede_maal` — 13 refs in 6 file(s)
+- `script.koekken_lyskaede_maal` — 15 refs in 7 file(s)
 - `script.koekken_lyskaede_preview_slut` — 2 refs in 1 file(s)
 - `script.koekken_lyskaede_signal` — 15 refs in 6 file(s)
 - `script.koekken_skift_registrer` — 1 refs in 1 file(s)
@@ -290,6 +295,7 @@ Search keywords: `koekken, kokken`
 
 ### `sensor.*`
 
+- `sensor.fest_koekken_kamera_1t` — 3 refs in 2 file(s)
 - `sensor.koekken_aktiv_15m` — 5 refs in 2 file(s)
 - `sensor.koekken_apollo_bevaegelse_5min` — 2 refs in 2 file(s)
 - `sensor.koekken_apollo_esp_temperature` — 6 refs in 4 file(s)
@@ -305,7 +311,7 @@ Search keywords: `koekken, kokken`
 - `sensor.koekken_bevaegelse_akkumuleret` — 1 refs in 1 file(s)
 - `sensor.koekken_blik_sidst` — 1 refs in 1 file(s)
 - `sensor.koekken_cooking_threshold_min` — 4 refs in 1 file(s)
-- `sensor.koekken_dagslys_lx` — 25 refs in 7 file(s)
+- `sensor.koekken_dagslys_lx` — 26 refs in 7 file(s)
 - `sensor.koekken_dagslys_sample` — 4 refs in 3 file(s)
 - `sensor.koekken_felt_aktiv_30m` — 2 refs in 1 file(s)
 - `sensor.koekken_kamera_blik` — 3 refs in 1 file(s)
@@ -315,8 +321,8 @@ Search keywords: `koekken, kokken`
 - `sensor.koekken_lys_on_idag` — 8 refs in 2 file(s)
 - `sensor.koekken_lys_timer_dag` — 1 refs in 1 file(s)
 - `sensor.koekken_lyskaede_cooking_kelvin_effektiv` — 3 refs in 1 file(s)
-- `sensor.koekken_lyskaede_ejer` — 19 refs in 8 file(s)
-- `sensor.koekken_lyskaede_fade_hurtig_effektiv` — 9 refs in 4 file(s)
+- `sensor.koekken_lyskaede_ejer` — 22 refs in 8 file(s)
+- `sensor.koekken_lyskaede_fade_hurtig_effektiv` — 10 refs in 5 file(s)
 - `sensor.koekken_lyskaede_fade_langsom_effektiv` — 7 refs in 4 file(s)
 - `sensor.koekken_lyskaede_kurve_slut` — 2 refs in 2 file(s)
 - `sensor.koekken_lyskaede_sluk_fade` — 2 refs in 1 file(s)
@@ -339,8 +345,9 @@ Search keywords: `koekken, kokken`
 - `sensor.koekken_opvasker_water_consumption` — 1 refs in 1 file(s)
 - `sensor.koekken_opvasker_water_forecast` — 1 refs in 1 file(s)
 - `sensor.koekken_skift_segment` — 9 refs in 2 file(s)
-- `sensor.koekken_spots_dagslys_sluk_effektiv` — 6 refs in 3 file(s)
+- `sensor.koekken_spots_dagslys_sluk_effektiv` — 7 refs in 3 file(s)
 - `sensor.koekken_spots_lux_gate_effektiv` — 11 refs in 5 file(s)
+- `sensor.koekken_spots_off_effektiv` — 7 refs in 1 file(s)
 - `sensor.koekken_stemme_kommando` — 8 refs in 2 file(s)
 - `sensor.koekken_stemme_sidst` — 5 refs in 3 file(s)
 - `sensor.koekken_timer_varsel_tid` — 1 refs in 1 file(s)
@@ -355,12 +362,12 @@ Search keywords: `koekken, kokken`
 - `switch.koekken_apollo_ld2410_bluetooth` — 1 refs in 1 file(s)
 - `switch.koekken_apollo_radar_engineering_mode` — 1 refs in 1 file(s)
 - `switch.koekken_opvasker_power` — 1 refs in 1 file(s)
-- `switch.koekken_spots` — 47 refs in 20 file(s)
+- `switch.koekken_spots` — 48 refs in 20 file(s)
 - `switch.thread_router_koekken` — 5 refs in 3 file(s)
 
 ### `timer.*`
 
-- `timer.koekken_gestus` — 46 refs in 7 file(s)
+- `timer.koekken_gestus` — 45 refs in 7 file(s)
 
 ---
 
@@ -368,6 +375,7 @@ Search keywords: `koekken, kokken`
 
 ### `input_boolean.*`
 
+- `input_boolean.festlys_koekken_normal_ved_ophold` (defined in `packages/dance_mode.yaml`)
 - `input_boolean.koekken_kamera_krop_enabled` (defined in `packages/koekken_kamera_krop.yaml`)
 - `input_boolean.koekken_session_active` (defined in `packages/koekken_cooking.yaml`)
 - `input_boolean.koekken_stemme_arm_enabled` (defined in `packages/koekken_stemme_arm.yaml`)

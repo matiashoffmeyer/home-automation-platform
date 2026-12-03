@@ -84,13 +84,44 @@ def ot(c, cmd, timeout=30):
     ).stdout
 
 
+FORMAT = "/data/otbr_selfheal/zombie_format.json"
+
+
+def format_brud(hvad, brud=True):
+    """#32 (B340): en parser der matcher intet må ikke ligne "intet at gøre".
+
+    Logger ét brud pr. slags til det er genkendt igen (kører hvert 2. min);
+    `ha_health.sh parsere` læser filen.
+    """
+    try:
+        with open(FORMAT) as f:
+            st = json.load(f)
+    except OSError, ValueError:
+        st = {}
+    if brud == (hvad in st):
+        return
+    if brud:
+        st[hvad] = time.time()
+        log(f"FORMAT: {hvad} genkendes ikke — vagten er blind til det rettes")
+    else:
+        del st[hvad]
+        log(f"FORMAT: {hvad} genkendes igen")
+    tmp = FORMAT + ".tmp"
+    with open(tmp, "w") as f:
+        json.dump(st, f)
+    os.replace(tmp, FORMAT)
+
+
 def router_table(c):
     """{ext_mac: (router_id, rloc16, age)} — kun rækker med link-info."""
     rows = {}
-    for line in ot(c, "router table").splitlines():
+    linjer = ot(c, "router table").splitlines()
+    for line in linjer:
         f = [x.strip() for x in line.strip().strip("|").split("|")]
         if len(f) >= 8 and f[0].isdigit():
             rows[f[7].lower()] = (int(f[0]), f[1].lower(), int(f[6]))
+    # Lederen ser altid sig selv → linjer uden en eneste række = nyt tabelformat.
+    format_brud("router table", bool(linjer) and not rows)
     return rows
 
 
@@ -103,9 +134,11 @@ def rloc_prefix(c):
 
 
 def ping_ok(c, addr):
+    """True/False — None når svaret ikke kan læses (#32: ukendt ≠ død → intet kick)."""
     out = ot(c, f"ping {addr} 16 3 1", timeout=20)
     m = re.search(r"(\d+) packets received", out)
-    return bool(m and int(m.group(1)) > 0)
+    format_brud("ping-svar", m is None)
+    return None if m is None else int(m.group(1)) > 0
 
 
 async def matter_nodes():
@@ -127,13 +160,27 @@ def mac_of(node):
     return None
 
 
+def container_start(c):
+    """Containerens starttid (epoch) eller 0. En OTBR-start nulstiller
+    leader weight, og en anden router bliver leder (27/11: genstart 13:30,
+    2 t efter en overtagelse) → cooldownen tæller fra den seneste af de to."""
+    out = subprocess.run(
+        ["docker", "inspect", "-f", "{{.State.StartedAt}}", c], capture_output=True, text=True
+    ).stdout.strip()
+    try:
+        return time.mktime(time.strptime(out[:19], "%Y-%m-%dT%H:%M:%S")) - time.timezone
+    except ValueError:
+        return 0
+
+
 def leder_hold(c, dry):
     """Hold leader weight og gør OTBR'en til leder når den ikke er det.
     `state leader` danner en NY partition med OTBR'ens vægt; de andre routere
     hører den som bedre og flytter over (~1 min blink på Thread-lys). Kun på
     et raskt net (≥ LEDER_MIN_LINKS stærke links), efter LEDER_HOLD_POLLS
-    polls som router og med LEDER_COOLDOWN_S imellem — ellers risikerer vi en
-    ensom partition (thread_matter.md)."""
+    polls som router og med LEDER_COOLDOWN_S imellem (medmindre OTBR-
+    containeren er startet siden sidst) — ellers risikerer vi en ensom
+    partition (thread_matter.md)."""
     w = ot(c, "leaderweight").split()[:1]
     if w and w[0].isdigit() and int(w[0]) != LEDER_VAEGT and not dry:
         ot(c, f"leaderweight {LEDER_VAEGT}")
@@ -162,7 +209,7 @@ def leder_hold(c, dry):
         elif (
             st["polls"] >= LEDER_HOLD_POLLS
             and staerke >= LEDER_MIN_LINKS
-            and time.time() - st["sidst"] >= LEDER_COOLDOWN_S
+            and (time.time() - st["sidst"] >= LEDER_COOLDOWN_S or container_start(c) > st["sidst"])
         ):
             ot(c, "state leader")
             st["sidst"], st["polls"] = time.time(), 0
@@ -198,6 +245,8 @@ def main():
             st = json.load(f)
     except OSError, ValueError:
         st = {}
+    # 0 af N noder med en læselig MAC = attribut-stien 0/51/0 er flyttet.
+    format_brud("Matter-MAC (0/51/0)", bool(nodes) and not any(mac_of(n) for n in nodes))
     now = time.time()
     seen = set()
     prefix = None
@@ -214,8 +263,8 @@ def main():
         if not prefix:
             return 0
         addr = f"{prefix}:0:ff:fe00:{rloc[2:]}"
-        if ping_ok(c, addr):
-            continue  # radio og IP lever — matter-laget må selv fange op
+        if ping_ok(c, addr) is not False:
+            continue  # lever (eller ulæseligt svar) — matter-laget må selv fange op
         key = str(n["node_id"])
         seen.add(key)
         e = st.setdefault(key, {"since": None, "kicked": 0})

@@ -16,6 +16,7 @@ python3 scripts/ha_offline.py check         # Home Assistant's own validator
 python3 scripts/ha_validate.py --quiet      # refs, duplicates, Jinja, Matter continue_on_error, …
 python3 scripts/b103_scan.py                # `to:` without `from:` on template entities
 python3 scripts/roster_drift.py             # copied entity lists that drifted apart (#16, #2)
+python3 scripts/choose_tail_scan.py         # calls after a choose: that run on every tick (#34)
 python3 scripts/ejerskab.py gen             # if a lamp with an ownership registry was touched
 ```
 
@@ -43,6 +44,15 @@ git diff -U0 | grep -oE '(light|switch|input_boolean|input_number|binary_sensor|
 | 26 | Is a house-wide gate locking a room-scoped state? | scope the gate and its neighbour conditions |
 | 27 | Does a borrower hand back a stale snapshot? | ask the house again at hand-back |
 | 29 | Does a soak/backstop count time from BEFORE the opposite path cleared the flag? | also require `now() - <flag>.last_changed ≥ soak`; `./scripts/ha_health.sh flipflop` |
+| 31 | Does the change send a command whose effect is the user's only experience (sound, curtain, robot)? What proves it happened? | require proof on a channel the effect moves (player `playing`, power W, a sensor) within a deadline, else stop + fallback; check the fallback's time budget covers the detection time |
+| 32 | Does a sensor/script parse a log, API or file format it does not own? | expose the match rate; 0 matched of N read = `unavailable`, never 0 |
+| 33 | Can one of the house's own outputs (speaker, lamp, robot, curtain, ventilation) reach this detector? | gate or raise the threshold on that actuator's state, through one effective-sensor anchor |
+| 34 | Is there a top-level step after a `choose:` in an automation with a tick/start trigger? | `scripts/choose_tail_scan.py`; the tail must be right for every trigger id |
+| 35 | Is there a `delay`/`wait`/slow call between the gate and the write? Does it read a derived sensor in its own source's edge? | re-check grace/owner right before the write; set the grace before the off; `wait_template` on the target |
+
+Also check a slider whose useful range is capped by another slider or by
+physics (curtain run time vs full travel): clamp it in one helper, and let no
+consumer read the raw slider (2/12: 19,95 s ran the curtain to the floor).
 
 Also check the guest mode: `house_mode` has three options (`Normal`,
 `AirBnB`, `Home Vacation`), so family logic is `in ['Normal','Home Vacation']`,

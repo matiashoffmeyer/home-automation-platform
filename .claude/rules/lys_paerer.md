@@ -50,7 +50,7 @@ Den lange version (måledata, incidents): `docs/permanente_fakta.md`
   (21/11, pluggen i dvale): `light.stue_plug` er stadig lampen for
   automationerne — en tænd/sluk-wrapper der tænder `light.stue_hyggelampe_paere`
   (ex `stue_sofa_lampe_2`) i sliders' lys og spejler dens state/availability.
-  Pæren har egen tile, men står UDE af rosters, grupper og effekter (de ville
+  Pæren har egen tile, men står UDE af rosters, grupper og effekter — UNDTAGEN stuens festlys (user 27/11; restore_auto tænder den igen via sofa-vejen) — (de ville
   overskrive look'et); watt er estimat (9 W). De to øvrige (`stue_sofa_lampe`,
   `stue_hjoernelampe`) er pærer i et skab, bevidst bevaret i rosters (B132).
   **Generelt: en permanent død entity er ubrugelig som BEVIS** — mål

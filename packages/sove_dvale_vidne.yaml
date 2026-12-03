@@ -85,6 +85,13 @@ template:
         device_class: timestamp
         icon: mdi:map-marker-off
         state: "{{ now().isoformat() }}"
+        attributes:
+          # 2026-11-27: hoveddørens stempel i off-flankens sekund, så
+          # "Parent A går sidst"-armen nedenfor kan se om HENDES afgang var
+          # dørens. Målt 30 døgn: off-flanken kom 2,4-14 min efter døren
+          # (36/39); de tre andre var automatik-sluk kl. 09:00/09:30,
+          # 111-135 min efter døren.
+          doer: "{{ state_attr('input_datetime.hoveddoer_last_open', 'timestamp') | float(0) }}"
 
   # =======================================================================
   # EFTERSLÆB EFTER AFGANG (2026-10-26, B268) — vidnet er ikke et bevis når
@@ -128,10 +135,30 @@ template:
   # (c) en voksen er hjemme / ankeret on / AirBnB. `unknown`/`unavailable`
   # (restart, template-reload) bryder ikke holdet — kun et bekræftet off.
   #
-  # Bevidst IKKE dækket: går Parent A sidst (Parent B's flanke er ældre end
-  # døren), kan vi ikke skelne hendes ægte afgang fra et hængende anker →
-  # vidnet blokerer som før, og latch-detektoren tager spøgelset efter
-  # `apollo_latch_minutter`.
+  # 2026-11-27 — PARENT_A GÅR SIDST (arm 2; før bevidst ikke dækket). User:
+  # "huset så ikke jeg var væk" + "fix sove apollo spøgelse en gang for
+  # alle". 30 døgn: alle 7 spøgelses-afgange hvor Parent B gik sidst fik
+  # Dormant efter 18-22 min (arm 1 virker). De 3 hvor Parent A gik sidst fik
+  # det efter 66 min (16/11) eller slet ikke (27/11 14:11 og 15:47 — huset
+  # blev Active med people = 1 = spøgelset). Spøgelset følger Genvex: i
+  # tomt hus står sove-radaren optaget 0,1 % af tiden på trin 1, 19,9 % på
+  # trin 2 og 11,9 % på trin 3 (B269 — en lampe der svajer i træk).
+  # Risikoen er et anker der hænger off (21/10: hun sov hjemme uden
+  # "arrive"), og en falsk Dormant starter støvsugeren. Derfor armer vi kun når ALT dette
+  # holder:
+  #   • Parent A var HJEMME i dørens sekund (latch pr. dør, `m_hjemme_ved_doer`)
+  #     og er nu væk → døren VAR hans afgang, ikke et barn eller en gæst.
+  #   • Armen må kun TÆNDE ≤ 40 min efter døren. Hans GPS hopper til
+  #     not_home uden dør ~50 gange på 30 døgn (0,1-15 min, også kl. 01-05
+  #     mens han sover); ægte afgange gik not_home 0,4-34 min efter den
+  #     seneste dør (28/28). Holdet nedenfor bærer den derefter.
+  #   • Parent B's seneste afgang var dørens (off-flanken ≤ 20 min efter den
+  #     dør der gik før den — målt 2,4-14 min), fra SAMME dato og ≤ 12 t før
+  #     → der er ingen nat imellem, som der var 21-22/10.
+  #   • Sengetælleren er aktiv og står på 0.
+  #   • Rå-episoden startede før døren (som arm 1).
+  # Restrisiko: hun kom hjem samme dag uden "arrive" OG lagde sig uden at
+  # sengetælleren talte hende. Holdet er det samme som arm 1's.
   #
   # Forbrugere (KUN dvale-beslutningerne, ikke vækning/godnat/lys):
   # departure_dormant.yaml (blokken), house_modes.yaml
@@ -149,6 +176,8 @@ template:
           - sensor.parent_b_anker_off_stempel
           - input_select.house_mode
           - input_number.people_afgang_dom_minutter
+          - input_number.sove_seng_personer
+          - input_boolean.sove_seng_taeller_enabled
       - platform: homeassistant
         event: start
     binary_sensor:
@@ -169,13 +198,37 @@ template:
                               and is_state('binary_sensor.parent_b_hjemme_anker', 'off') %}
           {# occ_since: 1970 = ryddet, dagens midnat = urørt → begge har
              tidsdel 00:00:00 og tæller som "ikke sat" (fejler lukket). #}
-          {% set arm = voksne_ude and raw == 'on'
-                       and occ_raw not in bad and occ_raw[11:] != '00:00:00'
-                       and doer > 86400 and occ < doer
-                       and doer - 600 <= c_off <= doer + dom %}
+          {% set foer_doer = voksne_ude and raw == 'on'
+                             and occ_raw not in bad and occ_raw[11:] != '00:00:00'
+                             and doer > 86400 and occ < doer %}
+          {# Arm 1: Parent B går sidst — hendes off-flanke hører til DENNE dør. #}
+          {% set arm = foer_doer and doer - 600 <= c_off <= doer + dom %}
+          {# Arm 2: Parent A går sidst (se hovedet). m_doer/m_hjemme_ved_doer er
+             latchet på dør-triggeren; `this` er forrige render, så armen
+             kan først fyre på en SENERE trigger (personen → væk). #}
+          {% set c_doer = state_attr('sensor.parent_b_anker_off_stempel', 'doer') | float(0) %}
+          {% set m_ved_doer = ((this.attributes.m_doer | default(0)) | float(0) - doer) | abs < 1
+                              and (this.attributes.m_hjemme_ved_doer | default(false)) | bool(false) %}
+          {% set seng0 = is_state('input_boolean.sove_seng_taeller_enabled', 'on')
+                         and states('input_number.sove_seng_personer') | is_number
+                         and states('input_number.sove_seng_personer') | int(1) == 0 %}
+          {% set arm_m = foer_doer and m_ved_doer and seng0
+                         and as_timestamp(now()) - doer <= 2400
+                         and c_doer > 86400 and 0 <= c_off - c_doer <= 1200
+                         and c_off < doer and doer - c_off <= 43200
+                         and (c_off | timestamp_custom('%Y-%m-%d')) == (doer | timestamp_custom('%Y-%m-%d')) %}
           {% set hold = voksne_ude and this.state == 'on'
                         and ((this.attributes.doer | default(0)) | float(0) - doer) | abs < 1
                         and not (vidne == 'off' and raw == 'off') %}
-          {{ arm or hold }}
+          {{ arm or arm_m or hold }}
         attributes:
           doer: "{{ state_attr('input_datetime.hoveddoer_last_open', 'timestamp') | float(0) }}"
+          # Latch pr. dør (arm 2): sat KUN på dør-triggeren, ellers båret.
+          # GPS'en halter 3-9 min efter døren, så i dørens sekund er Parent A
+          # stadig `home` når det er ham der går.
+          m_doer: >-
+            {% if trigger.platform == 'state' and trigger.entity_id == 'input_datetime.hoveddoer_last_open' %}{{ state_attr('input_datetime.hoveddoer_last_open', 'timestamp') | float(0) }}
+            {% else %}{{ (this.attributes.m_doer | default(0)) | float(0) }}{% endif %}
+          m_hjemme_ved_doer: >-
+            {% if trigger.platform == 'state' and trigger.entity_id == 'input_datetime.hoveddoer_last_open' %}{{ is_state('person.parent_a', 'home') }}
+            {% else %}{{ (this.attributes.m_hjemme_ved_doer | default(false)) | bool(false) }}{% endif %}

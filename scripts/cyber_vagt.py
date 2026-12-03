@@ -90,6 +90,19 @@ RE_TB_TLS = re.compile(r"TLS handshake error from (\[[0-9a-fA-F:]+\]|[\d.]+):\d+
 # indlæsning, siden 16/11), Android spørger efter assetlinks, browsere efter
 # favicon — og en 5xx er vores egen proxy, ikke en afvist klient.
 TB_EGEN_STOEJ = ("/api/anon-diag", "/.well-known/assetlinks.json", "/favicon.ico")
+# Fejlklasse #32 (B340): en parser der matcher INTET ligner "ingen angreb". Et
+# LØST mønster fanger linjer der handler om det samme som de stramme regexer;
+# rammer det løse en linje ingen stram regex genkender, har kildens format
+# ændret sig → Blind, aldrig 0. Målt 3/12 (6000/111/4000 linjer): 0 afvigere,
+# løs = stram på alle tre kilder.
+LOES = {
+    "ha": (re.compile(r"(?i)invalid auth|login attempt|\bbann(ed|ing)\b"), (RE_HA_FEJL, RE_HA_BAN)),
+    "ssh": (
+        re.compile(r"(?i)\b(accepted|failed) (password|publickey|keyboard|none)|invalid user"),
+        (RE_SSH_OK, RE_SSH_FEJL),
+    ),
+    "tb": (re.compile(r'"[A-Z]+ \S+ HTTP/|[Hh]andshake error'), (RE_TB, RE_TB_TLS)),
+}
 
 
 def nu() -> float:
@@ -158,6 +171,7 @@ class Vagt:
         self.frisk = not d.get("maalt_fra")
         self.nye: list[dict] = []
         self.blind: list[str] = []
+        self.parser: dict[str, dict] = {}
         d.setdefault("cursor", {})
         d.setdefault("dag", {})
         d.setdefault("haendelser", [])
@@ -192,6 +206,16 @@ class Vagt:
         self.d["dag"].setdefault(dag, {})
         self.d["dag"][dag][noegle] = self.d["dag"][dag].get(noegle, 0) + n
 
+    def format_brud(self, kilde: str, hvad: str) -> None:
+        """Blind + ÉN push pr. kilde til formatet genkendes igen (#32)."""
+        self.blind.append(f"{kilde}-log ({hvad})")
+        meldt = self.d.setdefault("format_meldt", [])
+        if kilde not in meldt:
+            meldt.append(kilde)
+            self.haend(
+                "info", "log_format", f"Cybervagten kan ikke læse {kilde}-loggen: {hvad}", push=True
+            )
+
     # -- logs ---------------------------------------------------------------
     def nye_linjer(self, kilde: str) -> list[tuple[float, str]]:
         sti, vindue = KILDER[kilde]
@@ -203,12 +227,17 @@ class Vagt:
             self.blind.append(f"{kilde}-log ({type(e).__name__})")
             return []
         ud: list[tuple[float, str]] = []
-        for raa in tekst.splitlines():
+        raae = [r for r in tekst.splitlines() if r.strip()]
+        for raa in raae:
             try:
                 t = datetime.fromisoformat(raa[:29]).timestamp()
             except ValueError:
                 continue
             ud.append((t, ANSI.sub("", raa[30:])))
+        if raae and not ud:
+            # #32: læste linjer men kunne ikke datere én eneste = nyt tidsformat.
+            self.format_brud(kilde, f"tidsformat ukendt: 0 af {len(raae)} linjer")
+            return []
         if not ud:
             return []
         if not self.d.get("maalt_fra") or kilde not in self.d.get("fra", {}):
@@ -224,6 +253,19 @@ class Vagt:
                 )
             set_h = set(cur.get("h", []))
             ud = [(t, s) for t, s in ud if t > cur["t"] or (t == cur["t"] and _h(s) not in set_h)]
+        loes, stramme = LOES[kilde]
+        relevante = [s for _, s in ud if loes.search(s)]
+        afvigere = sum(1 for s in relevante if not any(r.search(s) for r in stramme))
+        self.parser[kilde] = {"laest": len(ud), "relevante": len(relevante), "afvigere": afvigere}
+        if afvigere:
+            # Linjeteksten vises IKKE (afsender-styret indhold), kun tallet.
+            self.format_brud(
+                kilde,
+                f"formatet har ændret sig: {afvigere} af {len(relevante)} "
+                "login/adgangs-linjer genkendes ikke",
+            )
+        elif relevante and kilde in self.d.get("format_meldt", []):
+            self.d["format_meldt"].remove(kilde)  # genkendt igen → næste brud pusher
         if ud:
             sidste = ud[-1][0]
             gamle = cur.get("h", []) if cur and cur["t"] == sidste else []
@@ -631,6 +673,7 @@ def resultat(v: Vagt, tok: dict, prt: dict, la: dict) -> dict:
         "status": status,
         "grunde": [h["tekst"] for h in aabne][-5:] + [f"Kunne ikke læse: {b}" for b in v.blind],
         "blind": v.blind,
+        "parser": v.parser,
         "koert": iso(nu()),
         "maalt_fra": d.get("maalt_fra"),
         "ha_fejl_7d": sum7("ha_fejl"),

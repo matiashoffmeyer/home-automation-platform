@@ -19,6 +19,8 @@ NB en ny provider-instans oprettes KUN via config/providers/setup + config/flows
 Genveje til HA's shell_commands (B205, packages/hoejttaler_annoncering.yaml):
   ma_api.py play <queue_id> <uri>  → spil ét nummer (erstatter køen), print
                                       {"ok", "navn", "sekunder"}
+  ma_api.py play <queue_id> <uri1>,<uri2>,…  → spil listen som én kø
+                                      ("sekunder" = summen, "navn" = titlerne)
   ma_api.py stop <queue_id>        → stop køen
   ma_api.py play <queue_id> <uri> --klip N [--start S]
                                    → spil kun N s fra S (-1/udeladt = tilfældigt
@@ -26,6 +28,10 @@ Genveje til HA's shell_commands (B205, packages/hoejttaler_annoncering.yaml):
                                       stemningens lydklip (2026-10-24).
   ... --klip N --forsoeg 2         → hænger køen, startes den én gang til
                                       (kun play_index; køen har nummeret).
+Køen up26491670 er MA's universal_player (AirPlay + Sendspin + DLNA). Med
+`preferred_output_protocol` = auto valgte MA AirPlay, som aldrig kvitterede
+("did not acknowledge its start within 7.0s", 1/12) → sat til DLNA-uuid'en
+(uuid:fe7a737c-…) 1/12 via config/players/save. Ligger i add-on'en, ikke git.
 Uri'en er MA-formen (spotify://track/<id>, library://track/<n>).
 
 Et klip kan ikke bruge play_media replace: den starter altid fra 0, og et seek
@@ -52,6 +58,7 @@ import json
 import random
 import sys
 import time
+import urllib.request
 
 import aiohttp
 
@@ -133,11 +140,18 @@ def _start(varighed, klip, start):
 
 
 def play(queue_id, uri, dry=False, klip=0, start=-1, forsoeg=1):
-    (item,) = asyncio.run(run([["music/item_by_uri", {"uri": uri}]]))
-    if "name" not in item:
-        sys.exit(f"ukendt uri {uri}: {item.get('details', item)}")
-    varighed = item.get("duration") or 0
-    svar = {"ok": True, "navn": item["name"], "sekunder": varighed}
+    # Kommasepareret liste = én kø (julemorgen, 2026-11-30): "sekunder" er summen.
+    uris = [u for u in uri.split(",") if u]
+    items = asyncio.run(run([["music/item_by_uri", {"uri": u}] for u in uris]))
+    for u, item in zip(uris, items):
+        if not isinstance(item, dict) or "name" not in item:
+            sys.exit(
+                f"ukendt uri {u}: {item.get('details', item) if isinstance(item, dict) else item}"
+            )
+    item = items[0]
+    varighed = sum(i.get("duration") or 0 for i in items)
+    navn = item["name"] if len(items) == 1 else " · ".join(i["name"] for i in items)
+    svar = {"ok": True, "navn": navn, "sekunder": varighed}
     if klip > 0:
         svar["start"] = _start(varighed, klip, start)
         svar["sekunder"] = klip
@@ -163,14 +177,25 @@ def play(queue_id, uri, dry=False, klip=0, start=-1, forsoeg=1):
         cmds = [
             [
                 "player_queues/play_media",
-                {"queue_id": queue_id, "media": uri, "option": "replace"},
+                {
+                    "queue_id": queue_id,
+                    "media": uris if len(uris) > 1 else uri,
+                    "option": "replace",
+                },
             ]
         ]
     t0 = time.monotonic()
     svarene = asyncio.run(run(cmds, vent_koe=queue_id if klip > 0 else None))
+    # Et helt nummer/kø: MA's AirPlay-start kvitterer ikke altid inden 7 s fra
+    # kold standby (1/12 07:02 "did not acknowledge its start") → ét forsøg til.
+    if klip == 0 and isinstance(svarene[0], dict) and "error_code" in svarene[0]:
+        time.sleep(3)
+        svarene = asyncio.run(run(cmds))
     for (cmd, _), res in zip(cmds, svarene):
         if isinstance(res, dict) and "error_code" in res:
             sys.exit(f"{cmd} fejlede: {res.get('details', res)}")
+    if klip == 0:
+        svar["volumio_ret"] = _volumio_paa_ma(queue_id)
     n = 1
     while klip > 0 and svarene[-1] is None and n < forsoeg:
         n += 1
@@ -181,6 +206,38 @@ def play(queue_id, uri, dry=False, klip=0, start=-1, forsoeg=1):
         svar["forspring"] = svarene[-1] or 0
         svar["ventet"] = round(time.monotonic() - t0, 1)
     print(json.dumps(svar, ensure_ascii=False))
+
+
+VOLUMIO = "http://192.0.2.42:3000/api/v1/"
+
+
+def _volumio_uri():
+    try:
+        with urllib.request.urlopen(VOLUMIO + "getState", timeout=4) as r:
+            d = json.load(r)
+        return d.get("status"), d.get("uri") or ""
+    except Exception:  # noqa: BLE001 — Volumio nede = intet at rette
+        return None, ""
+
+
+def _volumio_paa_ma(queue_id, loft=20.0):
+    """2/12 06:15: MA's DLNA-play fik Volumio til at genoptage sin SIDSTE kilde
+    (DR P4-webradio) i stedet for MA's flow-strøm, mens MA's kø troede den
+    spillede julesangene. Spiller Volumio noget andet end MA's strøm (:8097/)
+    efter køen er startet → stop Volumio og start køen igen (én gang).
+    Returnerer True hvis der blev rettet."""
+    t0 = time.monotonic()
+    while time.monotonic() - t0 < loft:
+        status, uri = _volumio_uri()
+        if status is None or ":8097/" in uri:
+            return False
+        if status == "play" and uri and time.monotonic() - t0 > 6:
+            urllib.request.urlopen(VOLUMIO + "commands/?cmd=stop", timeout=4).read()
+            time.sleep(1)
+            asyncio.run(run([["player_queues/play_index", {"queue_id": queue_id, "index": 0}]]))
+            return True
+        time.sleep(1)
+    return False
 
 
 def _flag(navn, default):

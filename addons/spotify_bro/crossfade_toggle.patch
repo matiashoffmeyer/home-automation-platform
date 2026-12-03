@@ -1,0 +1,238 @@
+diff --git a/cmd/daemon/main.go b/cmd/daemon/main.go
+index 365ee5e..b6b56db 100644
+--- a/cmd/daemon/main.go
++++ b/cmd/daemon/main.go
+@@ -13,6 +13,7 @@ import (
+ 	librespot "github.com/devgianlu/go-librespot"
+ 	"github.com/devgianlu/go-librespot/daemon"
+ 	"github.com/devgianlu/go-librespot/mpris"
++	"github.com/devgianlu/go-librespot/player"
+ 	log "github.com/sirupsen/logrus"
+ 	"golang.org/x/exp/rand"
+ )
+@@ -20,6 +21,35 @@ import (
+ func main() {
+ 	rand.Seed(uint64(time.Now().UnixNano()))
+ 
++	// House patch (spotify_bro): SIGUSR1 = crossfade on, SIGUSR2 = off, so the
++	// fade can follow the party mode without restarting the Connect session.
++	// Installed first so an early signal never takes the default action
++	// (terminate). GLR_CROSSFADE=0 starts with the fade off.
++	// GLR_CROSSFADE_FILE holds the fade length in ms, re-read on SIGUSR1.
++	readXfMs := func() {
++		if b, err := os.ReadFile(os.Getenv("GLR_CROSSFADE_FILE")); err == nil {
++			var ms int64
++			if _, err := fmt.Sscan(string(b), &ms); err == nil {
++				player.SetCrossfadeMs(ms)
++			}
++		}
++	}
++	readXfMs()
++	if os.Getenv("GLR_CROSSFADE") == "0" {
++		player.SetCrossfadeEnabled(false)
++	}
++	xfSig := make(chan os.Signal, 4)
++	signal.Notify(xfSig, syscall.SIGUSR1, syscall.SIGUSR2)
++	go func() {
++		for sig := range xfSig {
++			if sig == syscall.SIGUSR1 {
++				readXfMs()
++			}
++			player.SetCrossfadeEnabled(sig == syscall.SIGUSR1)
++			log.Infof("crossfade %v", sig == syscall.SIGUSR1)
++		}
++	}()
++
+ 	var cfg cliConfig
+ 	if err := loadCLIConfig(&cfg); err != nil {
+ 		if errors.Is(err, errAlreadyRunning) {
+diff --git a/player/source.go b/player/source.go
+index 5611067..28737c4 100644
+--- a/player/source.go
++++ b/player/source.go
+@@ -5,6 +5,7 @@ import (
+ 	"io"
+ 	"math"
+ 	"sync"
++	"sync/atomic"
+ 
+ 	librespot "github.com/devgianlu/go-librespot"
+ )
+@@ -14,6 +15,38 @@ import (
+ // [-1, maxSampleValue] so a crossfade can never wrap around to a click.
+ const maxSampleValue = float32(0x7fff) / float32(0x8000)
+ 
++// crossfadeOn switches the crossfade itself on and off at runtime (house patch,
++// spotify_bro). The lookahead ring stays armed whenever crossfade_duration > 0;
++// while off, the reserve is zero, so the tail plays out plainly and the next
++// track starts gapless. Flipping it mid-track never drops buffered audio.
++var crossfadeOn atomic.Bool
++
++func init() { crossfadeOn.Store(true) }
++
++// SetCrossfadeEnabled turns the crossfade on or off for the following transitions.
++func SetCrossfadeEnabled(on bool) { crossfadeOn.Store(on) }
++
++// CrossfadeEnabled reports the runtime crossfade switch.
++func CrossfadeEnabled() bool { return crossfadeOn.Load() }
++
++// crossfadeMs is the runtime fade length; 0 = the full configured length
++// (crossfade_duration, which sizes the ring and is therefore the maximum).
++var crossfadeMs atomic.Int64
++
++// SetCrossfadeMs sets the fade length for the following transitions.
++func SetCrossfadeMs(ms int64) { crossfadeMs.Store(ms) }
++
++// reserve is how much of the ring is held back for the fade right now.
++func (s *SwitchingAudioSource) reserve() int {
++	if !crossfadeOn.Load() {
++		return 0
++	}
++	if ms := crossfadeMs.Load(); ms > 0 {
++		return min(int(ms*SampleRate/1000)*Channels, s.crossfadeSamples)
++	}
++	return s.crossfadeSamples
++}
++
+ // lookaheadHeadroom is how many samples beyond the crossfade length are
+ // buffered. Serving playback only from this headroom keeps a full crossfade
+ // worth of audio in reserve, so the fade always has its complete length
+@@ -228,7 +261,7 @@ func (s *SwitchingAudioSource) readCrossfade(p []float32) (n int, err error) {
+ 			// yet (right after a start or seek), serve from what exists so
+ 			// playback is never stalled; a track that ends this early simply
+ 			// gets a proportionally shorter fade.
+-			limit := s.bufLen - s.crossfadeSamples
++			limit := s.bufLen - s.reserve()
+ 			if limit <= 0 {
+ 				limit = min(s.bufLen, len(p))
+ 			}
+@@ -247,8 +280,9 @@ func (s *SwitchingAudioSource) readCrossfade(p []float32) (n int, err error) {
+ 		if s.source[!s.which] != nil {
+ 			// There is a next track. Any buffered audio beyond the fade
+ 			// length plays out plainly first.
+-			if s.bufLen > s.crossfadeSamples {
+-				return s.popChunk(p, s.bufLen-s.crossfadeSamples), nil
++			res := s.reserve()
++			if s.bufLen > res {
++				return s.popChunk(p, s.bufLen-res), nil
+ 			}
+ 
+ 			// Report the current track as done and promote the next one to
+@@ -257,6 +291,12 @@ func (s *SwitchingAudioSource) readCrossfade(p []float32) (n int, err error) {
+ 			s.reportDone()
+ 			delete(s.source, s.which)
+ 			s.which = !s.which
++			if s.bufLen == 0 {
++				// Crossfade switched off (or an empty tail): switch gapless
++				// without a zero-length read.
++				s.finishFade()
++				continue
++			}
+ 			s.fading = true
+ 			s.fadeTotal = s.bufLen
+ 			s.fadePos = 0
+diff --git a/player/source_toggle_test.go b/player/source_toggle_test.go
+new file mode 100644
+index 0000000..95257b0
+--- /dev/null
++++ b/player/source_toggle_test.go
+@@ -0,0 +1,99 @@
++//go:build test_unit
++
++package player
++
++import "testing"
++
++// House patch (spotify_bro): the runtime crossfade switch.
++
++func expectConcat(t *testing.T, out []float32, na, nb int) {
++	t.Helper()
++	if len(out) != na+nb {
++		t.Fatalf("expected %d samples, got %d", na+nb, len(out))
++	}
++	for i := 0; i < na; i++ {
++		if out[i] != float32(i) {
++			t.Fatalf("sample %d: expected %f, got %f", i, float32(i), out[i])
++		}
++	}
++	for i := 0; i < nb; i++ {
++		if out[na+i] != float32(100_000+i) {
++			t.Fatalf("sample %d: expected %f, got %f", na+i, float32(100_000+i), out[na+i])
++		}
++	}
++}
++
++func TestToggleOffIsGaplessWithArmedRing(t *testing.T) {
++	SetCrossfadeEnabled(false)
++	defer SetCrossfadeEnabled(true)
++
++	s := NewSwitchingAudioSource(200)
++	s.SetPrimary(rampSource(1000, 0, 0))
++	s.SetSecondary(rampSource(500, 100_000, 0))
++	expectConcat(t, readUntilEOF(t, s, 64), 1000, 500)
++	expectDone(t, s)
++}
++
++func TestToggleOffMidTrackLosesNothing(t *testing.T) {
++	SetCrossfadeEnabled(true)
++	defer SetCrossfadeEnabled(true)
++
++	s := NewSwitchingAudioSource(200)
++	s.SetPrimary(rampSource(1000, 0, 0))
++	s.SetSecondary(rampSource(500, 100_000, 0))
++
++	var out []float32
++	buf := make([]float32, 64)
++	for len(out) < 300 {
++		n, err := s.Read(buf)
++		if err != nil {
++			t.Fatalf("unexpected error: %v", err)
++		}
++		out = append(out, buf[:n]...)
++	}
++	SetCrossfadeEnabled(false)
++	out = append(out, readUntilEOF(t, s, 64)...)
++	expectConcat(t, out, 1000, 500)
++}
++
++func TestToggleOnMidTrackFades(t *testing.T) {
++	SetCrossfadeEnabled(false)
++	defer SetCrossfadeEnabled(true)
++
++	s := NewSwitchingAudioSource(200)
++	s.SetPrimary(constSource(1000, 0.5, 0))
++	s.SetSecondary(constSource(1000, 0.5, 0))
++
++	buf := make([]float32, 64)
++	for got := 0; got < 300; {
++		n, err := s.Read(buf)
++		if err != nil {
++			t.Fatalf("unexpected error: %v", err)
++		}
++		got += n
++	}
++	SetCrossfadeEnabled(true)
++	before := readUntilFading(t, s, 64)
++	out := readUntilEOF(t, s, 64)
++	// The fade overlaps the tracks, so the output is shorter than both together.
++	if total := 300 + before + len(out); total >= 2000 {
++		t.Fatalf("expected an overlap, got %d samples (no fade)", total)
++	}
++}
++
++func TestShorterRuntimeFade(t *testing.T) {
++	SetCrossfadeEnabled(true)
++	SetCrossfadeMs(1) // 44 frames, below the 100-frame ring
++	defer SetCrossfadeMs(0)
++
++	s := NewSwitchingAudioSource(200)
++	s.SetPrimary(constSource(1000, 0.5, 0))
++	s.SetSecondary(constSource(1000, 0.5, 0))
++	readUntilFading(t, s, 64)
++	s.cond.L.Lock()
++	total := s.fadeTotal
++	s.cond.L.Unlock()
++	if want := int(SampleRate/1000) * Channels; total <= 0 || total > want {
++		t.Fatalf("fade length %d, want %d", total, want)
++	}
++}

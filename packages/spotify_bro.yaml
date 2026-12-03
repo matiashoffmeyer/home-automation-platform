@@ -43,12 +43,26 @@ rest:
           - tabte_bidder
           - max_laese_pause_s
           - librespot_genstarter
+          - crossfade
+          - crossfade_s
           - url
           - version
 
+input_number:
+  # Crossfade-længde under fest (user 28/11). Broens ring rummer max 12 s;
+  # en ny værdi gælder fra næste nummer-skift, uden genstart.
+  spotify_bro_crossfade_s:
+    name: "Spotify: crossfade-længde (fest)"
+    icon: mdi:swap-horizontal
+    min: 1
+    max: 12
+    step: 1
+    unit_of_measurement: s
+    mode: slider
+
 rest_command:
   spotify_bro_cmd:
-    url: "http://127.0.0.1:8098/cmd/{{ cmd }}{{ ('?v=' ~ (v | int)) if v is defined else '' }}"
+    url: "http://127.0.0.1:8098/cmd/{{ cmd }}{{ ('?v=' ~ (v | int)) if v is defined else '' }}{{ ('&s=' ~ (s | float)) if s is defined else '' }}"
     method: post
     timeout: 5
 
@@ -68,3 +82,53 @@ template:
                   or is_state_attr('sensor.spotify_bro', 'hoejttaler', 'spiller')) }}
         availability: >-
           {{ states('sensor.spotify_bro') not in ['unavailable', 'unknown'] }}
+
+automation:
+  # Crossfade kun under fest (user 28/11: "kun crossfade ved fest mode").
+  # Spotify-appens "overgange" virker ikke på Connect-enheder, så broens
+  # go-librespot (husets patch, addons/spotify_bro/crossfade_toggle.patch)
+  # crossfader selv; HA slår den til/fra uden at tabe Connect-sessionen.
+  # Selvhelende: sensorens crossfade-attribut holdes mod festlys_aktiv, så en
+  # genstartet bro (starter fra) eller et tabt kald rettes ved næste ændring.
+  - id: spotify_bro_crossfade_fest
+    alias: "Spotify-bro: crossfade følger fest"
+    mode: queued
+    max: 3
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.festlys_aktiv
+        from: "off"
+        to: "on"
+      - trigger: state
+        entity_id: binary_sensor.festlys_aktiv
+        from: "on"
+        to: "off"
+      - trigger: state
+        entity_id: sensor.spotify_bro
+        attribute: crossfade
+      - trigger: state
+        entity_id: sensor.spotify_bro
+        attribute: crossfade_s
+      - trigger: state
+        entity_id: sensor.spotify_bro
+        from: "nede"
+      - trigger: state
+        entity_id: input_number.spotify_bro_crossfade_s
+      - trigger: homeassistant
+        event: start
+    conditions:
+      - condition: template
+        value_template: >-
+          {% set ist = state_attr('sensor.spotify_bro', 'crossfade') %}
+          {% set len = states('input_number.spotify_bro_crossfade_s') | float(0) %}
+          {{ states('binary_sensor.festlys_aktiv') in ['on', 'off']
+             and ist in [true, false] and len > 0
+             and (ist != is_state('binary_sensor.festlys_aktiv', 'on')
+                  or (state_attr('sensor.spotify_bro', 'crossfade_s') | float(0)) != len) }}
+    actions:
+      - action: rest_command.spotify_bro_cmd
+        continue_on_error: true
+        data:
+          cmd: crossfade
+          v: "{{ 1 if is_state('binary_sensor.festlys_aktiv', 'on') else 0 }}"
+          s: "{{ states('input_number.spotify_bro_crossfade_s') }}"

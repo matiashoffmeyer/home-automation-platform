@@ -61,6 +61,9 @@ BEGGE lag.
   streng parset som UTC) → brug **`state_attr(x, 'timestamp')`**. **Signatur:**
   et "aldrig sat"-stempel ser friskt ud mellem 02:00-02:02; fejlen bliver **+1 t
   ved vintertid** i stedet for at forsvinde. Huset er ryddet (B121+B127).
+- **En `input_button` står på `unknown` til det FØRSTE tryk nogensinde** →
+  `not_from: [unknown, …]` på en knap-trigger sluger det tryk (cyber-Kvittér
+  23/11). Skriv `not_from: [unavailable]` + `not_to: [unavailable, unknown]` (`scripts/hazard_scan.py` blokerer).
 - **En urørt `input_text` står på `'unknown'`, som er truthy** — test eksplicit;
   `| default('', true)` redder den ikke.
 - **`last_triggered` sættes FØR action-body'en fejler** → frisk stempel + nul

@@ -31,6 +31,14 @@
 # mens entre_valhorn_outage_alerted er on. 11/11 udfald kom selv igen
 # (14 min-9 t).
 # =============================================================================
+# B338 (2026-12-02): depot-VALLHORN'en hang 2× ~25 min + 2 t efter et natligt
+# udfald og spærrede Dormant (dormant_idle kræver den `off`). Indtil hardwaren
+# er fikset (batterier/gen-parring) maskerer vagten den hængte `on` som `off`
+# direkte i state-maskinen; næste ægte rapport fra enheden overskriver masken.
+shell_command:
+  zha_haengt_maske_depot: >-
+    python3 /config/scripts/zha_haengt_maske.py binary_sensor.depot_valhorn_occupancy
+
 input_boolean:
   notif_valhorn_watchdog_enabled:
     name: "📡 Bevægelsessensor nede/hængt — send"
@@ -56,6 +64,19 @@ input_boolean:
   depot_valhorn_stuck_alerted:
     name: "Depot-VALLHORN: stuck-on varslet"
     icon: mdi:motion-sensor-off
+
+input_datetime:
+  # B338 (user 2/12: "remind me via push until its fixed"): stemplet af
+  # Skiftet-knappen. Før 2/12 12:00 (urørt = midnat 2/12) = ikke skiftet endnu.
+  # input_datetime frem for input_boolean: helper-reload er gratis (ha_yaml.md).
+  depot_valhorn_batteri_skiftet:
+    name: "Depot-VALLHORN: batterier skiftet (B338)"
+    has_date: true
+    has_time: true
+  depot_valhorn_batteri_paamindet:
+    name: "Depot-VALLHORN: batteri-påmindelse sidst sendt"
+    has_date: true
+    has_time: true
 
 # =============================================================================
 # STUCK-ON (2026-08-01, user-bug "ting hænger i bad og entré")
@@ -252,6 +273,10 @@ automation:
             {{ ((now() - states.binary_sensor.depot_valhorn_occupancy.last_changed).total_seconds() / 60) | round(0) | int }}
             min — ZHA-off-rapporten er tabt.
           entity_id: binary_sensor.depot_valhorn_occupancy
+      # B338: masken sætter sensoren `off` → Dormant/godnat/robot frigives.
+      # Hængt-sensoren falder så til off, og _depot_stuck_clear rydder flaget.
+      - service: shell_command.zha_haengt_maske_depot
+        continue_on_error: true
       - service: script.push_notify
         continue_on_error: true
         data:
@@ -259,10 +284,9 @@ automation:
           title: "📡 Depot-sensoren hænger"
           message: >-
             Den har meldt bevægelse uafbrudt i over
-            {{ states('input_number.occupancy_stuck_on_minutes') | int(18) }} min,
-            så huset tror der står nogen i depotet. Det blokerer Dormant,
-            auto-godnat og robotten. Gå forbi depotet, så slipper den; ellers tag
-            batterierne (2× AAA) ud og i igen.
+            {{ states('input_number.occupancy_stuck_on_minutes') | int(18) }} min.
+            Huset regner nu depotet som tomt, så Dormant ikke spærres. Skift
+            batterierne (2× AAA), hvis det sker igen.
           payload:
             tag: valhorn_watchdog_depot
 
@@ -297,6 +321,79 @@ automation:
                 message: clear_notification
                 data:
                   tag: valhorn_watchdog_depot
+
+  # B338: daglig push indtil batterierne er skiftet (knap "Skiftet").
+  # Kun når Parent A er hjemme, 08-21:30, højst én pr. 20 t, aldrig i AirBnB.
+  - id: depot_valhorn_batteri_paamindelse
+    alias: "Depot-VALLHORN: påmind om batteriskift (B338)"
+    mode: single
+    trigger:
+      - platform: state
+        entity_id: person.parent_a
+        to: "home"
+        for: {minutes: 10}
+      - platform: time_pattern
+        minutes: "/30"
+    condition:
+      # 1796209200 = 2026-12-02 12:00 CET (B338's dato).
+      - condition: template
+        value_template: >-
+          {{ state_attr('input_datetime.depot_valhorn_batteri_skiftet', 'timestamp') | float(0) < 1796209200 }}
+      - condition: state
+        entity_id: person.parent_a
+        state: "home"
+      - condition: template
+        value_template: "{{ states('input_select.house_mode') in ['Normal', 'Home Vacation'] }}"
+      - condition: time
+        after: "08:00:00"
+        before: "21:30:00"
+      - condition: template
+        value_template: >-
+          {{ now().timestamp() - state_attr('input_datetime.depot_valhorn_batteri_paamindet', 'timestamp') | float(0) > 20 * 3600 }}
+    action:
+      - service: input_datetime.set_datetime
+        target:
+          entity_id: input_datetime.depot_valhorn_batteri_paamindet
+        data:
+          timestamp: "{{ now().timestamp() }}"
+      - service: notify.mobile_app_phone_a
+        continue_on_error: true
+        data:
+          title: "🔋 Depot-sensoren: skift batterier"
+          message: >-
+            Bevægelsessensoren i depotet hænger og taber sine "tomt"-beskeder.
+            Sæt 2 nye AAA i, og tryk Skiftet.
+          data:
+            tag: depot_valhorn_batteri
+            actions:
+              - action: DEPOT_VALHORN_BATTERI_SKIFTET
+                title: "Skiftet"
+
+  - id: depot_valhorn_batteri_skiftet_knap
+    alias: "Depot-VALLHORN: Skiftet-knap stopper påmindelsen (B338)"
+    mode: single
+    trigger:
+      - platform: event
+        event_type: mobile_app_notification_action
+        event_data:
+          action: DEPOT_VALHORN_BATTERI_SKIFTET
+    action:
+      - service: input_datetime.set_datetime
+        target:
+          entity_id: input_datetime.depot_valhorn_batteri_skiftet
+        data:
+          timestamp: "{{ now().timestamp() }}"
+      - service: notify.mobile_app_phone_a
+        continue_on_error: true
+        data:
+          message: clear_notification
+          data:
+            tag: depot_valhorn_batteri
+      - service: logbook.log
+        data:
+          name: "Depot-VALLHORN"
+          message: "Batterier skiftet (Skiftet-knap) — påmindelsen er stoppet."
+          entity_id: binary_sensor.depot_valhorn_occupancy
 
   - id: valhorn_watchdog_stuck_clear
     alias: "Watchdog: Entré-VALLHORN ikke længere hængt"

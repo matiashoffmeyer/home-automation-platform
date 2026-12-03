@@ -8,38 +8,38 @@ Alle fil:linjer for én entity: `python3 scripts/hq.py where <entity>`.
 
 | Entity | Files | Refs |
 |---|---|---|
-| `input_select.house_mode` | 133 | 320 |
-| `input_select.house_state` | 76 | 255 |
+| `input_select.house_mode` | 135 | 322 |
+| `input_select.house_state` | 77 | 256 |
 | `script.push_notify` | 54 | 115 |
-| `light.spisestue_loft` | 50 | 128 |
-| `binary_sensor.stue_apollo_occupancy_filtered` | 50 | 123 |
-| `binary_sensor.boernevaerelse_apollo_occupancy` | 48 | 129 |
-| `binary_sensor.entre_valhorn_occupancy` | 48 | 110 |
-| `light.koekken_lyskaede` | 47 | 196 |
-| `binary_sensor.sovevaerelse_apollo_occupancy` | 46 | 92 |
-| `sun.sun` | 46 | 166 |
+| `light.spisestue_loft` | 50 | 129 |
+| `binary_sensor.stue_apollo_occupancy_filtered` | 50 | 125 |
+| `binary_sensor.boernevaerelse_apollo_occupancy` | 49 | 130 |
+| `binary_sensor.entre_valhorn_occupancy` | 49 | 111 |
+| `binary_sensor.sovevaerelse_apollo_occupancy` | 47 | 95 |
+| `light.koekken_lyskaede` | 47 | 200 |
+| `sun.sun` | 46 | 164 |
 | `input_boolean.godnat_active` | 44 | 101 |
-| `binary_sensor.koekken_apollo_occupancy_filtered` | 43 | 113 |
+| `binary_sensor.koekken_apollo_occupancy_filtered` | 43 | 114 |
 | `input_boolean.godnat_boern_active` | 43 | 103 |
 | `light.spisestue_pendel` | 42 | 142 |
 | `binary_sensor.spisestue_apollo_occupancy_filtered` | 41 | 115 |
-| `binary_sensor.badevaerelse_inde_occupancy` | 40 | 135 |
+| `binary_sensor.badevaerelse_inde_occupancy` | 41 | 136 |
 | `light.stue_laesehygge` | 38 | 88 |
 | `light.boernevaerelse_loft` | 38 | 99 |
 | `sensor.open_plan_lux` | 35 | 102 |
 | `light.entre_loft` | 35 | 83 |
 | `light.boernevaerelse_hygge_strip` | 34 | 99 |
-| `binary_sensor.godnat_common_active` | 34 | 92 |
+| `binary_sensor.godnat_common_active` | 34 | 98 |
 | `binary_sensor.depot_valhorn_occupancy` | 32 | 72 |
-| `input_boolean.cinema_active` | 31 | 62 |
+| `input_boolean.cinema_active` | 31 | 61 |
 | `light.terrasse_paerelyskaede` | 30 | 102 |
 
 ## State machine entities (kritiske)
 
 | Entity | Purpose | Files |
 |---|---|---|
-| `input_select.house_state` | Top-level state: Active vs Dormant | 76 |
-| `input_select.house_mode` | Top-level mode: Normal vs AirBnB | 133 |
+| `input_select.house_state` | Top-level state: Active vs Dormant | 77 |
+| `input_select.house_mode` | Top-level mode: Normal vs AirBnB | 135 |
 | `input_boolean.godnat_active` | Godnat night mode | 44 |
 | `input_boolean.godnat_pending` | Godnat in progress | 19 |
 | `input_boolean.cinema_active` | Cinema mode (mood) | 31 |
@@ -49,7 +49,7 @@ Alle fil:linjer for én entity: `python3 scripts/hq.py where <entity>`.
 | `input_boolean.kalde_active` | Kids' kalde-button active | 20 |
 | `input_boolean.airbnb_mode` | AirBnB shortcut (rare) | 0 |
 | `sensor.activity_state` | Computed activity classifier | 14 |
-| `sensor.people_estimate` | Computed people count estimate | 16 |
+| `sensor.people_estimate` | Computed people count estimate | 17 |
 | `binary_sensor.presence_sensors_available` | Master gate for all presence-driven automations | 28 |
 | `binary_sensor.terrasse_active` | Terrasse activity (Sherlock-deduktion) | 10 |
 | `sensor.open_plan_lux` | Lux fallback chain (spisestue→sove→stue) | 35 |

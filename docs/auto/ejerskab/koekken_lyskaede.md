@@ -11,7 +11,7 @@ Ejer nu: `sensor.koekken_lyskaede_ejer` (state = krav-id eller `hus`). `binary_s
 | — | `kvittering` Kvitteringer | vink/puls/burst/grøn — sekunder lange, køet i script.koekken_lyskaede_signal | overlay |
 | 4 | `vejrvarsel` Vejrvarsel | et vejr-blink kører (rører ikke kæden siden 23/9, se huller) | maal |
 | 5 | `dyrespil` Dyrespil | hest/flodhest-blinket kører (3 røde eller blå blink) | maal |
-| 6 | `dance` Dance | festlys danser i køkkenet (auto-shuffle ELLER låst event) | maal |
+| 6 | `dance` Dance | festlys danser i køkkenet (auto-shuffle ELLER låst event; slipper ved ophold når knappen er på) | maal |
 | 7 | `cirkus` Cirkus/fødselsdag | cirkus- eller fødselsdags-scenen kører | maal |
 | 8 | `legetoejsdag` Legetøjsdag | disko-varslet kører | maal |
 | 9 | `farve_preview` Farve-preview | du skruer på kædens farve/mætning/lysstyrke (viser den i N sek.) | maal |

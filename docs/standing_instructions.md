@@ -835,3 +835,25 @@ på linjen eller fingeraftrykket i `.gitleaksignore`.
 - **Hardware shopping list** vedligeholdes i
   [docs/hardware_shopping.md](hardware_shopping.md) når devices
   pares/bestilles/droppes.
+
+### 🅿️ Parkér før du spørger (user-spec 2026-11-30, Opus-vurderet)
+
+Brugerens ønske: udebliver et svar så længe, at et svar ville koste en genskrivning af
+1-t-cachen (dobbelt pris af hele konteksten), skal intet gå tabt. **Opus' dom: god idé i
+ændret form** — Claude kan ikke selv `/clear` eller lukke sessionen, og en timer er en
+fælde (hvert wakeup genlæser konteksten og forlænger cachen; AskUserQuestion giver
+ingen garanti for at et wakeup fyrer). Besparelsen kommer af *note + frisk session*.
+
+1. **Hvornår:** stor kontekst (> ~60k) og svaret er ikke åbenlyst hurtigt (fysisk test,
+   valg der kræver at brugeren tænker, brugeren er væk). Ellers spørg som normalt.
+2. **Før spørgsmålet:** commit + push (🚀-reglen) — intet uafsluttet i working tree.
+3. **Note** `docs/parkeret/B<id>.md` (id: `python3 scripts/backlog_ids.py --next`) +
+   én linje i BACKLOG.md. Rigelig, så en kold session kan fortsætte: mål, status,
+   beslutninger + hvorfor, hvad der er målt (tal, entity-navne), hvad der IKKE er
+   deployet/committet, åbent spørgsmål med a/b/c og default, næste skridt, åbne
+   godkendelser (`live_godkend` udløber efter 15 min), stash-navn/branch.
+4. **Spørgsmålet slutter med:** "Svarer du om > 1 t: `/clear` → `fortsæt B<id>`".
+5. **Ingen wakeup-kæde.** Højst ét ScheduleWakeup (~50 min) der kun sender en push
+   "parkeret i B<id>" — ikke i AirBnB-mode (tjek `house_mode` først).
+6. `docs/parkeret/` er udelukket fra den offentlige kopi (noter bærer rutiner/entity-data).
+   Note slettes og BACKLOG-linjen lukkes, når opgaven er genoptaget.

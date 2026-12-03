@@ -85,7 +85,23 @@ def load_calls(path: str) -> tuple[list[dict], list[str]]:
                     "think": (u.get("output_tokens_details") or {}).get("thinking_tokens", 0),
                 }
             )
-    return calls, compactions
+    return calls, _dedupe_compactions(compactions)
+
+
+def _dedupe_compactions(stamps: list[str]) -> list[str]:
+    """Én compaction skrives som to markører (boundary + summary) få sekunder fra hinanden.
+
+    Talt rå gav `claude:compactions` dobbelt så mange som der var (alle døgn lige
+    tal, 28/11: 9 compactions i transcripterne mod 18 markører).
+    """
+    out: list[str] = []
+    last = None
+    for ts in sorted(x for x in stamps if x):
+        t = dt.datetime.fromisoformat(ts.replace("Z", "+00:00"))
+        if last is None or (t - last).total_seconds() > 120:
+            out.append(ts)
+        last = t
+    return out
 
 
 def cost(c: dict) -> float:
@@ -326,7 +342,10 @@ def hourly() -> dict[str, dict]:
     return merged
 
 
-def build_stats(hours: dict[str, dict]) -> dict[str, list[dict]]:
+def build_stats(
+    hours: dict[str, dict], base: dict[str, float] | None = None
+) -> dict[str, list[dict]]:
+    """`base` = HA's løbende sum lige FØR første lokale time (i statistikkens enhed)."""
     unit = {sid: u for sid, _, u, _ in STATS}
 
     def sc(sid: str, v: float) -> float:
@@ -334,7 +353,7 @@ def build_stats(hours: dict[str, dict]) -> dict[str, list[dict]]:
         return round(v / f, 3 if f > 1 else 0)
 
     out: dict[str, list[dict]] = {sid: [] for sid, *_ in STATS}
-    run: dict[str, float] = {}
+    run: dict[str, float] = {sid: v * SCALE.get(unit[sid], 1) for sid, v in (base or {}).items()}
     for key in sorted(hours):
         b = hours[key]
         means = {}
@@ -365,19 +384,55 @@ def build_stats(hours: dict[str, dict]) -> dict[str, list[dict]]:
     return out
 
 
-async def _import(stats: dict[str, list[dict]]) -> int:
-    import websockets
-
+async def _connect(websockets):
     tok = os.environ.get("SUPERVISOR_TOKEN")
     if not tok:
         raise RuntimeError("SUPERVISOR_TOKEN mangler (kører vi uden for add-on'et?)")
-    async with websockets.connect(WS, max_size=None, open_timeout=10) as ws:
-        await ws.recv()
-        await ws.send(json.dumps({"type": "auth", "access_token": tok}))
-        if json.loads(await ws.recv()).get("type") != "auth_ok":
-            raise RuntimeError("websocket-auth afvist")
+    ws = await websockets.connect(WS, max_size=None, open_timeout=10)
+    await ws.recv()
+    await ws.send(json.dumps({"type": "auth", "access_token": tok}))
+    if json.loads(await ws.recv()).get("type") != "auth_ok":
+        raise RuntimeError("websocket-auth afvist")
+    return ws
+
+
+async def _base_sums(ws, first_hour: str) -> dict[str, float]:
+    """HA's sidste løbende sum før `first_hour`, pr. sum-statistik.
+
+    Cachen (.cache/ er git-ignoreret og kan nulstilles) kan have mistet de ældste
+    timer. Starter summen så fra 0, falder den på første time, og `change` pr. dag
+    bliver et stort negativt tal (set 27/11: -364 M tokens, -16.011 kald).
+    """
+    first = dt.datetime.fromisoformat(first_hour)
+    msg = {
+        "id": 1,
+        "type": "recorder/statistics_during_period",
+        "start_time": (first - dt.timedelta(days=90)).isoformat(),
+        "end_time": first.isoformat(),
+        "statistic_ids": [f"claude:{sid}" for sid, _, _, kind in STATS if kind == "sum"],
+        "period": "hour",
+        "types": ["sum"],
+    }
+    await ws.send(json.dumps(msg))
+    res = json.loads(await asyncio.wait_for(ws.recv(), 30))
+    if not res.get("success"):
+        raise RuntimeError(f"base-sum: {res.get('error')}")
+    out = {}
+    for stat_id, rows in res["result"].items():
+        rows = [r for r in rows if r.get("sum") is not None]
+        if rows:
+            out[stat_id.split(":", 1)[1]] = max(rows, key=lambda r: r["start"])["sum"]
+    return out
+
+
+async def _import(hours: dict[str, dict]) -> int:
+    import websockets
+
+    ws = await _connect(websockets)
+    async with ws:
+        stats = build_stats(hours, await _base_sums(ws, min(hours)))
         n = 0
-        for i, (sid, name, unit, kind) in enumerate(STATS, start=1):
+        for i, (sid, name, unit, kind) in enumerate(STATS, start=2):
             rows = stats[sid]
             if not rows:
                 continue
@@ -401,9 +456,8 @@ async def _import(stats: dict[str, list[dict]]) -> int:
 
 def cmd_push(quiet: bool) -> int:
     hours = hourly()
-    stats = build_stats(hours)
     try:
-        n = asyncio.run(_import(stats))
+        n = asyncio.run(_import(hours))
     except (OSError, RuntimeError, TimeoutError) as e:
         if not quiet:
             print(f"push fejlede: {e}", file=sys.stderr)

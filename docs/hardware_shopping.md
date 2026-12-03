@@ -71,6 +71,8 @@ Matter-parring: [matter_pairing_playbook.md](matter_pairing_playbook.md) FØRST 
 ## Skal købes ⏳
 
 ### Backup-maskine til NUC'en — kold standby (B252, user 2026-10-25)
+✅ **KØBT 27/11: Dell OptiPlex 3040 Micro** (i5-6500T) — bliver hovedmaskine, NUC'en reserven (B252). Forslaget herunder er historik.
+
 User 25/10: "klar men slukket". Krav og bindinger: `docs/nuc_beredskab.md`.
 
 **Forslag: Beelink Mini S12 Pro** — Intel N100 (x86-64, 4 kerner), 16 GB RAM,

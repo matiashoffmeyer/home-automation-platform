@@ -9,7 +9,8 @@ if [ -z "${TMUX:-}" ] && [ -t 0 ] && [ -t 1 ] && command -v tmux >/dev/null 2>&1
   _cs=$(command tmux ls -F '#{session_attached} #{session_activity} #{session_name}' 2>/dev/null | awk '$3 ~ /^claude-/' | sort -k2,2nr)
   _det=$(printf '%s\n' "$_cs" | awk '$1 == 0 { print $3; exit }')
   if [ -n "$_det" ]; then
-    command tmux attach -t "$_det"
+    if [ -z "${TTYD:-}" ]; then command tmux attach -t "$_det" \; set-option -t "$_det" mouse on  # see scripts/cclaude
+    else command tmux attach -t "$_det"; fi
   elif [ -n "$_cs" ]; then
     printf 'Claude kører i tmux (%s) — skriv cca for at hænge på.\n' "$(printf '%s\n' "$_cs" | awk '{ print $3 }' | tr '\n' ' ' | sed 's/ $//')"
   fi

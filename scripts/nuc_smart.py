@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""SMART for NUC'ens systemdisk — kun læsende ATA-kommandoer, ingen smartctl (B272).
+"""SMART for husets systemdisk — kun læsende ATA-kommandoer, ingen smartctl (B272).
 
 Køres af HA's command_line-sensor (`sensor.nuc_smart`, packages/nuc_helbred.yaml)
 og printer ÉN linje JSON. Hvorfor ikke smartctl: HA Core-imaget har det ikke,
@@ -137,6 +137,11 @@ def main():
     finally:
         os.close(fd)
 
+    try:
+        with open(f"/sys/block/{os.path.basename(dev)}/device/model") as f:
+            model = f.read().strip()
+    except OSError:
+        model = None
     attrs, limits = {}, {}
     for off in range(2, 2 + 30 * 12, 12):
         aid = data[off]
@@ -156,9 +161,34 @@ def main():
         if a["flags"] & 1 and limits.get(aid, 0) and a["value"] <= limits[aid]
     )
 
+    # To kendte tabeller (B252, 27/11): NUC'ens Kingston (Phison, docstringen)
+    # og OptiPlex'ens TOSHIBA THNSNK12 (ikke i smartmontools' drivedb → målt
+    # selv). Toshiba: 241/242 tæller i 32 MiB (målt 27/11: +18 enheder mod
+    # 0,59 GB i /sys/block/sda/stat på 10 min); 177 og 238 normaliseret = liv
+    # tilbage i % (begge 76 ved 14 TiB skrevet, 128 GB TLC ≈ 120 fulde
+    # skrivninger — passer). Rå 5 og 179-182 = 100 er pladsholdere, ikke
+    # tællere → udeladt (ville give falsk alarm). Ukendt model = kun de
+    # universelle ATA-attributter; `attrs` viser alt rå til en ny tabel.
+    m = (model or "").upper()
+    phison = m.startswith("KINGSTON")
+    toshiba = m.startswith("TOSHIBA THNSNK")
+    universelle = {9, 12, 187, 192, 197, 199}
+
     def raw(aid):
+        if not phison and aid not in universelle:
+            return None
         return attrs[aid]["raw"] if aid in attrs else None
 
+    def gib(aid):
+        if phison:
+            return raw(aid)
+        if toshiba and aid in attrs:
+            return round(attrs[aid]["raw"] * 32 / 1024)
+        return None
+
+    liv = attrs[177]["value"] if toshiba and 177 in attrs else None
+    # 194 rå: byte 0 = nu, byte 2 = min, byte 4 = max (°C)
+    t = attrs[194]["raw"] if 194 in attrs else None
     bad = raw(170)
     print(
         json.dumps(
@@ -177,11 +207,17 @@ def main():
                 "pending": raw(197),
                 "crc_errors": (raw(199) or 0) + (raw(218) or 0),
                 "error_log": None if errlog is None else int.from_bytes(errlog[452:454], "little"),
-                "host_writes_gib": raw(241),
+                "host_writes_gib": gib(241),
                 "nand_writes_gib": raw(233),
-                "host_reads_gib": raw(242),
+                "host_reads_gib": gib(242),
                 "avg_erase": raw(244),
                 "max_erase": raw(245),
+                "liv_tilbage_pct": liv,
+                "disk_temp": None if t is None else t & 0xFF,
+                "disk_temp_max": None if t is None else (t >> 32) & 0xFF,
+                "model": model,
+                # alle attributter rå (id: [normaliseret, rå]) — ny disk = ny tabel (27/11)
+                "attrs": {str(k): [a["value"], a["raw"]] for k, a in sorted(attrs.items())},
             },
             separators=(",", ":"),
         )

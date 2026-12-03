@@ -18,13 +18,13 @@ Search keywords: `spisestue`
 - **Lysnet: Spisestue tænd ved LUX-fald** (line 78, mode=single)
   - Daylight fades while spisebordet er besat — spisestue-loftet kommer blidt på.
 - **Lysnet: Spisestue tænd på mørk indedag** (line 256, mode=single)
-- **Lysnet: Stue/spisestue re-arm efter dagslys-sluk** (line 974, mode=single)
+- **Lysnet: Stue/spisestue re-arm efter dagslys-sluk** (line 989, mode=single)
   - Lux-præmissen bag dagslys-sluk faldt bort mens rummet stadig er optaget →
 
 ### `automations/presence_stue.yaml`
 
 - **Lysnet: Spisestue tænd** (line 17, mode=single)
-- **Lysnet: Spisestue gradvis sluk** (line 403, mode=restart)
+- **Lysnet: Spisestue gradvis sluk** (line 408, mode=restart)
   - 2026-06-19 (user-spec): spisestue-loftet slukker når spisebords-Apolloen
 
 ---
@@ -41,7 +41,7 @@ Search keywords: `spisestue`
 - `binary_sensor.scene_spisestue_middag_active` — 1 refs in 1 file(s)
 - `binary_sensor.spisestue_apollo_afstand_jitter` — 1 refs in 1 file(s)
 - `binary_sensor.spisestue_apollo_frossen_ghost` — 2 refs in 2 file(s)
-- `binary_sensor.spisestue_apollo_occupancy` — 29 refs in 19 file(s)
+- `binary_sensor.spisestue_apollo_occupancy` — 30 refs in 20 file(s)
 - `binary_sensor.spisestue_apollo_occupancy_filtered` — 115 refs in 41 file(s)
 - `binary_sensor.spisestue_apollo_online` — 2 refs in 1 file(s)
 - `binary_sensor.spisestue_apollo_radar_moving_target` — 12 refs in 11 file(s)
@@ -61,7 +61,7 @@ Search keywords: `spisestue`
 
 ### `cover.*`
 
-- `cover.gardin_spisestue_vest` — 74 refs in 22 file(s)
+- `cover.gardin_spisestue_vest` — 62 refs in 21 file(s)
 
 ### `input_boolean.*`
 
@@ -72,7 +72,7 @@ Search keywords: `spisestue`
 
 ### `input_datetime.*`
 
-- `input_datetime.gardin_manual_down_spisestue_vest` — 6 refs in 4 file(s)
+- `input_datetime.gardin_manual_down_spisestue_vest` — 3 refs in 3 file(s)
 - `input_datetime.gardin_spisestue_antaget_at` — 5 refs in 1 file(s)
 
 ### `input_number.*`
@@ -126,7 +126,7 @@ Search keywords: `spisestue`
 ### `light.*`
 
 - `light.spisestue_apollo_rgb_light` — 2 refs in 2 file(s)
-- `light.spisestue_loft` — 128 refs in 50 file(s)
+- `light.spisestue_loft` — 129 refs in 50 file(s)
 - `light.spisestue_pendel` — 142 refs in 42 file(s)
 
 ### `number.*`

@@ -324,6 +324,11 @@ Måler **udetemperaturen** (`sensor.udetemp`), ikke indendørs.
 Sol under `input_number.gardin_moerkt_ude_sol_elevation` (−3°)
 (`packages/gardin_manual_grace.yaml`).
 
+- **Fest (2026-11-27):** festlys eller > `gardin_fest_personer` (5) personer
+  i familie-mode + Active → `binary_sensor.gardin_fest_hold` → alle fire i
+  `held_luk_auto`, som ALLE selvstændige lukkere læser (godnat læser
+  `held_luk`). Reglerne: `custom_templates/gardin_hold.jinja`. Aften-lukkerne
+  indhenter via `fest_slut`-triggeren.
 - **Film:** Dark Mode og Pre-Dark lukker ingen gardiner i mørke — intet luk,
   intet grace-stempel, intet bogført til genåbning.
 - **Morgen:** mens solen stiger og det er mørkt, står stue syd i

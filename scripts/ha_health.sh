@@ -21,6 +21,8 @@
 #                                       #   writes per day, temperature (B272)
 #   ./scripts/ha_health.sh backstop     # lamps whose watchdog does the primary
 #                                       #   exit's job (failure class #25, B290)
+#   ./scripts/ha_health.sh parsere     # monitors that read logs they do not own:
+#                                       #   0 matched of N = blind (failure class #32)
 #   ./scripts/ha_health.sh log [n]      # the last n lines of the core log (200)
 #   ./scripts/ha_health.sh flags|flipflop|lights|noisy|zha|docs|backup|sys
 
@@ -260,9 +262,10 @@ check_nuc() {
   hdr "NUC-helbred"
   local oppe gb temp
   oppe=$(awk '{printf "%.1f", $1/86400}' /proc/uptime)
-  gb=$(awk -v d="$oppe" '{printf "%.1f", $7*512/1e9/d}' /sys/block/sda/stat)
+  gb=$(awk -v d="$oppe" '{printf "%.1f", (d > 0 ? $7*512/1e9/d : 0)}' /sys/block/sda/stat)
   for h in /sys/class/hwmon/hwmon*; do [ "$(cat "$h/name")" = coretemp ] && temp=$(( $(cat "$h/temp1_input") / 1000 )); done
-  echo "NUC5i5RYB (BIOS 2015) · Kingston SM2280S3 120 GB · oppe $oppe døgn · load $(cut -d' ' -f1-3 /proc/loadavg)"
+  # Maskine og disk læses live (OptiPlex 3040 + TOSHIBA THNSNK12 fra 27/11; NUC'en er kold reserve).
+  echo "$(cat /sys/class/dmi/id/product_name 2>/dev/null) (BIOS $(cut -d/ -f3 /sys/class/dmi/id/bios_date 2>/dev/null)) · $(cat /sys/block/sda/device/model 2>/dev/null) $(awk '{printf "%.0f", $1*512/1e9}' /sys/block/sda/size) GB · oppe $oppe døgn · load $(cut -d' ' -f1-3 /proc/loadavg)"
   echo "CPU ${temp:-?} °C · skrevet $gb GB/døgn siden boot"
   api states | python3 -c '
 import json,sys
@@ -272,14 +275,14 @@ a=st.get("sensor.nuc_smart",{}).get("attributes",{})
 al=st.get("binary_sensor.nuc_helbred_alarm",{})
 ts=str(a.get("ts","?"))[5:16].replace("T"," ")
 print("SMART %s (læst %s) · slid %s %% · vindue %s år" % (g("nuc_smart"),ts,g("nuc_ssd_slid"),g("nuc_ssd_vindue")))
-print("  skrevet i alt %s GiB (NAND %s) · slettecyklus snit/max %s/%s" % (a.get("host_writes_gib"),a.get("nand_writes_gib"),a.get("avg_erase"),a.get("max_erase")))
+print("  skrevet i alt %s GiB (NAND %s) · slettecyklus snit/max %s/%s · liv tilbage %s %% · disk %s °C (max %s)" % (a.get("host_writes_gib"),a.get("nand_writes_gib"),a.get("avg_erase"),a.get("max_erase"),a.get("liv_tilbage_pct"),a.get("disk_temp"),a.get("disk_temp_max")))
 fejl=["bad_blocks_later","retired_blocks","pending","uncorrectable","crc_errors","error_log"]
 print("  fejl-tællere: "+" · ".join("%s %s" % (k,a.get(k)) for k in fejl)+" · kernel "+g("nuc_kernel_fejl"))
 print("  strøm: %s power cycles, heraf %s usikre nedlukninger · POH %s" % (a.get("power_cycles"),a.get("unsafe_shutdowns"),a.get("power_on_hours")))
 grunde=al.get("attributes",{}).get("grunde","")
 print("Alarm: "+al.get("state","mangler")+(" -> "+grunde if grunde else ""))
 '
-  echo "Uden tæller (B272.7): 19 V-strømforsyning (2015) · kølepasta/blæser · CMOS-batteri"
+  echo "Uden tæller (B272.7): strømforsyning · kølepasta/blæser · CMOS-batteri"
 }
 
 # Per location (B252): HA counts a backup as successful even when a location
@@ -318,6 +321,41 @@ print(f"  {n} flip-flop(s)" + ("" if n else " — rent"))
 '
 }
 
+check_parsere() {
+  # Fejlklasse #32 (B340): en vagt der parser et fremmed format og matcher INTET
+  # ligner "alt roligt". Hver linje her er en vagt der var/er blind.
+  hdr "Log-parsere (#32: 0 genkendt af N = blind, ikke rolig)"
+  api states/sensor.cyber_status | python3 -c '
+import json,sys
+a=json.load(sys.stdin).get("attributes",{})
+p=a.get("parser") or {}
+bad=[k + ": " + str(v.get("afvigere")) + " af " + str(v.get("relevante")) for k,v in p.items() if isinstance(v,dict) and v.get("afvigere")]
+blind=[g for g in a.get("grunde",[]) if "format" in g]
+print("cyber_vagt: " + ("BLIND — " + "; ".join(bad+blind) if bad or blind else ("ok " + json.dumps(p) if p else "ingen parser-attribut endnu")))'
+  # ma_watch (B207) læser soloistens DEBUG-linjer; Spotify-provideren skal stå på
+  # DEBUG (sat 3/12 — havde stået på GLOBAL=INFO siden MA-genstarten 27/11).
+  local pid strm dbg
+  pid=$(cat /data/ma_watch/daemon.pid 2>/dev/null)
+  if [ -z "$pid" ] || ! kill -0 "$pid" 2>/dev/null; then echo "ma_watch: daemon KØRER IKKE"
+  elif command -v docker >/dev/null; then
+    # Tæl fra seneste niveau-skift (MA logger "Log level configured to X" ved
+    # provider-start): niveau ≠ DEBUG, eller strømme uden en eneste
+    # Spotify-DEBUG-linje efter skiftet = blind.
+    local niv
+    read -r strm dbg niv < <(docker logs app_d5369777_music_assistant 2>&1 | sed 's/\x1b\[[0-9;]*m//g' | awk '
+      /\[music_assistant\.Spotify\] Log level configured to/ {niv=$NF; strm=0; dbg=0; next}
+      /Start Queue Flow stream/ {strm++}
+      /DEBUG .*\[music_assistant\.Spotify\]/ {dbg++}
+      END {print strm+0, dbg+0, (niv=="" ? "ukendt" : niv)}')
+    if [ "$niv" != "DEBUG" ] || { [ "$strm" -gt 0 ] && [ "$dbg" -eq 0 ]; }; then
+      echo "ma_watch: BLIND — Spotify-provideren logger $niv; $strm MA-strømme, $dbg Spotify-DEBUG-linjer (sæt log_level DEBUG via ma_api.py config/providers/save)"
+    else echo "ma_watch: ok (DEBUG; $strm strømme, $dbg Spotify-DEBUG-linjer siden)"; fi
+  fi
+  if [ -s /data/otbr_selfheal/zombie_format.json ] && [ "$(cat /data/otbr_selfheal/zombie_format.json)" != "{}" ]; then
+    echo "thread_zombie_kick: BLIND — $(cat /data/otbr_selfheal/zombie_format.json)"
+  else echo "thread_zombie_kick: ok"; fi
+}
+
 check_sys()    { hdr "Ressourcer"; free -h | head -2; df -h /config | tail -1; uptime; }
 
 case "${1:-all}" in
@@ -335,7 +373,8 @@ case "${1:-all}" in
   sys)    check_sys ;;
   flipflop) check_flipflop ;;
   nuc)    check_nuc ;;
+  parsere) check_parsere ;;
   log)    curl -s -m 30 "${AUTH[@]}" "http://supervisor/core/logs?lines=${2:-200}" ;;
-  all)    check_deploy; check_blind; check_kamera; check_people; check_flags; check_flipflop; check_backstop; check_lights; check_noisy; check_zha; check_docs; check_backup; check_sys; check_nuc ;;
+  all)    check_deploy; check_blind; check_kamera; check_people; check_flags; check_flipflop; check_backstop; check_lights; check_noisy; check_zha; check_docs; check_backup; check_sys; check_nuc; check_parsere ;;
   *)      sed -n '2,20p' "$0"; exit 1 ;;
 esac

@@ -1,0 +1,88 @@
+{#- =========================================================================
+    Gardin-hold-ankeret (sensor.gardiner_manual_hold) — reglerne ÉT sted.
+    Brug: {% from 'gardin_hold.jinja' import hold_liste %}{{ hold_liste('luk') | from_json }}
+
+    2026-11-27: reglerne stod i TRE kopier i ankeret (state, held, held_luk),
+    og festholdet ville være blevet den fjerde (#2). Alle renderinger kalder
+    nu hold_liste(art), som returnerer JSON-listen af holdte gardiner:
+
+      'aabn'     → auto-ÅBN-blokliste (`held`; state = antallet).
+      'luk'      → LUK-blokliste for husets RUTINER (`held_luk`: godnat-
+                   rutinerne) = aabn MINUS de rene ÅBNE-forbud (AirBnB-tæppet,
+                   morgenmørket, filmholdet).
+      'auto_luk' → LUK-blokliste for de SELVSTÆNDIGE lukkere (`held_luk_auto`:
+                   sommer-/vinterforsvar, aftenluk, putte-glare, kuldebølge,
+                   mosbilledet) = luk + festholdet (binary_sensor.gardin_fest_hold,
+                   user-spec 27/11: "hvis der er festlys eller flere end 5
+                   personer i lejligheden så kører gardiner ikke selv ned mens
+                   vi er hjemme"). Godnat-knappen er brugerens eget valg og
+                   læser derfor `held_luk`, ikke denne.
+
+    Rækkefølgen er den gamle (grace, putning, sleepover, tæppe, mosbillede,
+    morgenmørke, film, fest), så attributterne er uændrede for 'aabn'/'luk'.
+========================================================================= -#}
+
+{%- macro hold_liste(art) -%}
+{%- set g = states('input_number.gardin_manual_grace_minutes') | float(120) -%}
+{%- set m = {
+     'cover.gardin_stue_syd': 'input_datetime.gardin_manual_down_syd',
+     'cover.gardin_stue_vest_1': 'input_datetime.gardin_manual_down_vest_1',
+     'cover.gardin_spisestue_vest': 'input_datetime.gardin_manual_down_spisestue_vest',
+     'cover.gardin_sovevaerelse': 'input_datetime.gardin_manual_down_sove' } -%}
+{%- set ns = namespace(l=[]) -%}
+{#- Manuel-ned-grace (alle tre lister). -#}
+{%- if g > 0 -%}
+  {%- for cov, dt in m.items() -%}
+    {%- set t = state_attr(dt, 'timestamp') -%}
+    {%- if t is not none and (as_timestamp(now()) - (t | float(0))) < g * 60 -%}
+      {%- set ns.l = ns.l + [cov] -%}
+    {%- endif -%}
+  {%- endfor -%}
+{%- endif -%}
+{#- Putning: barn puttet i forældresengen (alle tre). -#}
+{%- if is_state('input_boolean.putning_sove_active', 'on')
+      and 'cover.gardin_sovevaerelse' not in ns.l -%}
+  {%- set ns.l = ns.l + ['cover.gardin_sovevaerelse'] -%}
+{%- endif -%}
+{#- Sleep Over: gæst på sofaen (alle tre). -#}
+{%- if is_state('binary_sensor.sleepover_openplan_moerkt', 'on') -%}
+  {%- from 'rosters.jinja' import open_plan_gardiner -%}
+  {%- for cov in open_plan_gardiner -%}
+    {%- if cov not in ns.l -%}{%- set ns.l = ns.l + [cov] -%}{%- endif -%}
+  {%- endfor -%}
+{%- endif -%}
+{#- AirBnB-tæppet: gardiner åbner aldrig af sig selv for en gæst (kun aabn, B123). -#}
+{%- if art == 'aabn' and is_state('input_select.house_mode', 'AirBnB') -%}
+  {%- for cov in m -%}
+    {%- if cov not in ns.l -%}{%- set ns.l = ns.l + [cov] -%}{%- endif -%}
+  {%- endfor -%}
+{%- endif -%}
+{#- Mosbilledet: solbeskyttelsen holder spisestue-vest nede (alle tre). -#}
+{%- if is_state('input_boolean.mosbillede_gardin_ned', 'on')
+      and 'cover.gardin_spisestue_vest' not in ns.l -%}
+  {%- set ns.l = ns.l + ['cover.gardin_spisestue_vest'] -%}
+{%- endif -%}
+{#- Morgenmørke (2026-11-18): stue syd venter på lyset (kun aabn). -#}
+{%- if art == 'aabn' and is_state('binary_sensor.gardin_moerkt_ude', 'on')
+      and state_attr('sun.sun', 'rising') == true
+      and 'cover.gardin_stue_syd' not in ns.l -%}
+  {%- set ns.l = ns.l + ['cover.gardin_stue_syd'] -%}
+{%- endif -%}
+{#- Film (2026-11-25): filmmørke er et ÅBNE-forbud, rum-scopet (kun aabn). -#}
+{%- if art == 'aabn' and is_state('binary_sensor.filmmoerke_stue', 'on') -%}
+  {%- for cov in ['cover.gardin_stue_syd', 'cover.gardin_stue_vest_1'] -%}
+    {%- if cov not in ns.l -%}{%- set ns.l = ns.l + [cov] -%}{%- endif -%}
+  {%- endfor -%}
+{%- endif -%}
+{%- if art == 'aabn' and is_state('binary_sensor.filmmoerke_sove', 'on')
+      and 'cover.gardin_sovevaerelse' not in ns.l -%}
+  {%- set ns.l = ns.l + ['cover.gardin_sovevaerelse'] -%}
+{%- endif -%}
+{#- Fest (2026-11-27): intet gardin ned af sig selv mens vi fester (kun auto_luk). -#}
+{%- if art == 'auto_luk' and is_state('binary_sensor.gardin_fest_hold', 'on') -%}
+  {%- for cov in m -%}
+    {%- if cov not in ns.l -%}{%- set ns.l = ns.l + [cov] -%}{%- endif -%}
+  {%- endfor -%}
+{%- endif -%}
+{{- ns.l | tojson -}}
+{%- endmacro -%}

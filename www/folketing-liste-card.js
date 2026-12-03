@@ -13,6 +13,8 @@
  * ubesvarede, alle under 68 "Ny"). ⟳ starter en scan uden push
  * (shell_command.folketing_opdater); sensoren genlæser selv bagefter.
  * Resultat og partier vises først når DU har svaret (user-spec 1a).
+ * Et tryk på teksten folder rækken ud med resuméet (user 2026-11-30) — hentet
+ * én gang fra /local/folketing_tekster.json (scripts/folketing.py gem_tekster).
  *
  * Registreret som Lovelace-ressource /local/folketing-liste-card.js?v=<hash>.
  * Kør `python3 scripts/lovelace_resources.py` efter HVER ændring af filen.
@@ -25,7 +27,7 @@
  *                              # script.folketing_vaegt (attribut `w`, udeladt
  *                              # = Normal). Vægten tæller i enighed-procenten.
  */
-const FLC_VERSION = "1.2.1";
+const FLC_VERSION = "1.3.2";
 const FLC_SVAR = [
   ["FOR", "👍", "For"],
   ["IMOD", "👎", "Imod"],
@@ -50,6 +52,8 @@ class FolketingListeCard extends HTMLElement {
     this._vent = {}; // sag-id → svar trykket, indtil sensoren har det
     this._ventW = {}; // sag-id → vægt trykket, indtil sensoren har den
     this._vaegt = config.visning === "vaegt";
+    this._aaben = this._aaben || {}; // sag-id → foldet ud
+    this._tekster = this._tekster || null; // id → afsnit (null = ikke hentet)
     this._filter = this._filter || (this._vaegt ? "alle" : "ubesvarede");
     if (!this.shadowRoot) this.attachShadow({ mode: "open" });
   }
@@ -85,6 +89,41 @@ class FolketingListeCard extends HTMLElement {
     this._hass.callService("script", "folketing_vaegt", { vaegt, sag: id });
   }
 
+  async _hentTekster() {
+    if (this._tekster || this._henterTekst) return;
+    this._henterTekst = true;
+    try {
+      const r = await fetch("/local/folketing_tekster.json?v=" + Date.now(), { cache: "no-store" });
+      this._tekster = r.ok ? await r.json() : {};
+    } catch (_) {
+      this._tekster = {};
+    }
+    this._henterTekst = false;
+    this._render();
+  }
+
+  _fold(id) {
+    this._aaben[id] = !this._aaben[id];
+    if (this._aaben[id]) this._hentTekster();
+    this._render();
+  }
+
+  _detalje(r) {
+    if (!this._aaben[r.id]) return "";
+    const t = this._tekster ? this._tekster[r.id] || "Folketinget har ikke skrevet et resumé." : "Henter …";
+    const link = r.u ? `<a href="${flcEsc(r.u)}" target="_blank" rel="noopener">Læs hele forslaget på ft.dk</a>` : "";
+    return `<div class="detalje">${flcEsc(t)}${link ? "<br>" + link : ""}</div>`;
+  }
+
+  _bindFold() {
+    this.shadowRoot.querySelectorAll(".tekst").forEach((el) =>
+      el.addEventListener("click", (e) => {
+        if (e.target.closest("a")) return;
+        this._fold(el.dataset.id);
+      })
+    );
+  }
+
   _render() {
     if (this._vaegt) return this._renderVaegt();
     const s = this._hass && this._hass.states[this._config.entity];
@@ -113,9 +152,9 @@ class FolketingListeCard extends HTMLElement {
       ).join("");
       const nr = r.u ? `<a href="${flcEsc(r.u)}" target="_blank" rel="noopener">${flcEsc(r.n)}</a>` : flcEsc(r.n);
       return `<div class="r">
-        <div class="tekst">
-          <div class="top"><span class="nr">${nr}</span><span class="maerke ${r.st ? "stemt" : "ny"}">${r.st ? "Stemt" + (r.d ? " " + flcEsc(r.d.slice(8, 10).replace(/^0/, "") + "/" + r.d.slice(5, 7).replace(/^0/, "")) : "") : "Ny"}</span></div>
-          <div class="kort">${flcEsc(r.k)}</div>${res}
+        <div class="tekst" data-id="${flcEsc(r.id)}">
+          <div class="top"><span class="nr">${nr}</span><span class="maerke ${r.st ? "stemt" : "ny"}">${r.st ? "Stemt" + (r.d ? " " + flcEsc(r.d.slice(8, 10).replace(/^0/, "") + "/" + r.d.slice(5, 7).replace(/^0/, "")) : "") : "Ny"}</span><span class="pil">${this._aaben[r.id] ? "▴" : "▾"}</span></div>
+          <div class="kort">${flcEsc(r.k)}</div>${res}${this._detalje(r)}
         </div>
         <div class="knapper">${knapper}</div>
       </div>`;
@@ -152,6 +191,7 @@ class FolketingListeCard extends HTMLElement {
     this.shadowRoot.querySelectorAll(".svar").forEach((b) =>
       b.addEventListener("click", () => this._svar(b.dataset.id, b.dataset.svar))
     );
+    this._bindFold();
   }
 }
 
@@ -173,9 +213,9 @@ FolketingListeCard.prototype._renderVaegt = function () {
     ).join("");
     const nr = r.u ? `<a href="${flcEsc(r.u)}" target="_blank" rel="noopener">${flcEsc(r.n)}</a>` : flcEsc(r.n);
     return `<div class="r">
-      <div class="tekst">
-        <div class="top"><span class="nr">${nr}</span><span>${FLC_SVAR_IKON[r.s] || ""}</span><span class="maerke ${r.st ? "stemt" : "ny"}">${r.st ? "Stemt" : "Ny"}</span></div>
-        <div class="kort">${flcEsc(r.k)}</div>
+      <div class="tekst" data-id="${flcEsc(r.id)}">
+        <div class="top"><span class="nr">${nr}</span><span>${FLC_SVAR_IKON[r.s] || ""}</span><span class="maerke ${r.st ? "stemt" : "ny"}">${r.st ? "Stemt" : "Ny"}</span><span class="pil">${this._aaben[r.id] ? "▴" : "▾"}</span></div>
+        <div class="kort">${flcEsc(r.k)}</div>${this._detalje(r)}
       </div>
       <div class="knapper">${knapper}</div>
     </div>`;
@@ -195,6 +235,7 @@ FolketingListeCard.prototype._renderVaegt = function () {
   this.shadowRoot.querySelectorAll(".vgt").forEach((b) =>
     b.addEventListener("click", () => this._saetVaegt(b.dataset.id, b.dataset.vaegt))
   );
+  this._bindFold();
 };
 
 FolketingListeCard.prototype._css = function () {
@@ -211,7 +252,11 @@ FolketingListeCard.prototype._css = function () {
         .fane.valgt { background: var(--primary-color); color: var(--text-primary-color, #fff); border-color: var(--primary-color); }
         .n { opacity: .7; font-size: .85em; }
         .r { display: flex; gap: 8px; align-items: center; padding: 8px 0; border-top: 1px solid var(--divider-color); }
-        .tekst { flex: 1; min-width: 0; }
+        .tekst { flex: 1; min-width: 0; cursor: pointer; }
+        .pil { margin-left: auto; opacity: .6; }
+        .detalje { font-size: .85em; line-height: 1.4; margin-top: 6px; white-space: pre-line;
+                   color: var(--primary-text-color); }
+        .detalje a { color: var(--primary-color); }
         .top { display: flex; gap: 6px; align-items: center; font-size: .85em; color: var(--secondary-text-color); }
         .nr a { color: inherit; }
         .maerke { border-radius: 8px; padding: 0 6px; font-size: .8em; }

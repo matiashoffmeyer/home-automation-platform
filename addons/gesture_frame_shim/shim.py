@@ -726,7 +726,17 @@ class GazeTunables(Tunables):
         "frontal_max": "input_number.koekken_blik_frontal_max",
         # 2026-10-03: the looser limit for a look taken WHILE speaking — see
         # GazeWatcher.heard_while_looking. 0 switches that path off.
-        "tale": "input_number.koekken_blik_tale_taerskel_grader",
+        # 2026-11-28: read through HA's sensor.koekken_blik_tale_graense —
+        # the slider, but 0 while the house speaker plays: music is heard as
+        # "speech" non-stop, which turns this path into a loose look-first
+        # path (an unlooked 22.6 deg armed and paused Spotify).
+        "tale": "sensor.koekken_blik_tale_graense",
+        # 2026-11-28 16:25: a look-first 6.7 deg from a FAR face (w=61, just
+        # over GAZE_MIN_FACE) armed and paused Spotify; nothing was said. HA's
+        # sensor is the slider while the house speaker plays, else 0 (= only
+        # GAZE_MIN_FACE). Gated faces 20-28/11: p50 74 px, p90 96 px;
+        # deliberate looks at the counter 111-146 px.
+        "min_face": "sensor.koekken_blik_min_ansigt_px",
     }
 
 
@@ -1135,6 +1145,7 @@ class GazeWatcher:
         self._gaze = None
         self._complained = False
         self._feat_logged = -999.0
+        self._far_logged = -999.0
         self._last_feat = (0, 0.0, 0.0)
         # Every gated frame as (wall time, angle, w, score, frontal), for
         # heard_while_looking — which runs on the audio thread, hence the lock.
@@ -1335,8 +1346,18 @@ class GazeWatcher:
             self._logged = now
             log.info("[%s] gaze cal %.1f deg", self.name, median)
         if median is not None and median <= self._tune.get("taersk"):
-            if now >= self._cool_until:
+            near = self._last_feat[0] >= self._tune.get("min_face")
+            if now >= self._cool_until and near:
                 self._arm(median)
+            elif not near and now - self._far_logged >= self.CAL_EVERY:
+                self._far_logged = now
+                log.info(
+                    "[%s] gaze %.1f deg from a far face (w=%d < %g) — not armed",
+                    self.name,
+                    median,
+                    self._last_feat[0],
+                    self._tune.get("min_face"),
+                )
         self._publish(median)
         # After the arming, so the trail never delays one.
         try:
@@ -2793,6 +2814,8 @@ def main():
                         # that took five tries that day (23.9-25.8 among them) and
                         # stays 6 deg under the lowest gated ambient median (32.1).
                         "tale": opts.get("gaze_talk_threshold_deg", 26),
+                        # 0 = no extra floor if HA cannot answer (as before).
+                        "min_face": opts.get("gaze_music_min_face_px", 0),
                     }
                 ),
             )

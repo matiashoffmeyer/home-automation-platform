@@ -416,6 +416,17 @@ den korte bullet (CLAUDE.md eller regel-filen) og afsnittet her.
   blev bygget fordi begge prognose-kilder missede en byge — og den havde stået
   konstant false i **15 dage**, uden ét rødt flag nogen steder.
 
+- **`tailscale funnel --bg` blokerer for evigt når nodens tag mangler
+  funnel-attributten** (26/11, Folketing-add-on'et): CLI'en skriver "Funnel is
+  enabled, but the list of allowed nodes in the tailnet policy file does not
+  include the one you are using … visit <url>" og VENTER på at en admin
+  godkender. I et add-on's `run.sh` før `exec python3 /server.py` betyder det at
+  serveren aldrig starter — heller ikke internt (HA's `ude` fik URLError).
+  Årsagen var en auth key lavet UDEN tag → en utagget node (ejet af brugeren,
+  key expiry på, ingen funnel). Rettet uden ny nøgle: Tailscale admin →
+  Machines → noden → Edit ACL tags → `tag:trailbuddy` (har funnel-attributten).
+  Første HTTPS-kald efter Funnel tændes kan time out (certifikatet udstedes);
+  næste svarer. Kaldet har nu `timeout 30` i begge add-ons' `run.sh`.
 - **Lokale add-ons deployes fra `/addons/<slug>/`, IKKE fra git-kopien i
   `/config/addons/<slug>/`.** Det er **to uafhængige filtræer** — en almindelig
   `cp -r`-kopi, ikke et symlink, ikke et bind-mount — og **Supervisor kigger kun
@@ -946,7 +957,7 @@ ikke længere; aften-blinket går unicast til `light.spisestue_loft`. Medlemskab
   "hyggelampen" for automationerne** (navn beholdt, som `spisestue_pendel`):
   en tænd/sluk-wrapper om pæren, der tænder i glødepære-lyset fra
   `input_number.stue_hyggelampe_kelvin`/`_styrke` og spejler pærens state og
-  availability (`packages/stue_plug.yaml`). Pæren selv står UDE af rosters,
+  availability (`packages/stue_plug.yaml`). Pæren selv står UDE af rosters (undtagen stuens festlys + fest_klar, user 27/11),
   grupper og effekter — et scene-/effekt-kald direkte på den ville overskrive
   glødepære-lyset. NVRAM power-on On + start-up niveau/farve = sliderne.
   8,6 W målt ved fuld styrke (glødepæren: 53-58 W) → 9 W i watt-kortet.

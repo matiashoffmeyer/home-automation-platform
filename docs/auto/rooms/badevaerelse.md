@@ -6,7 +6,7 @@ Search keywords: `badevaerelse, bad`
 
 ## Indhold
 - [Automations](badevaerelse.md#automations) (22)
-- [Entities](badevaerelse.md#entities) (172)
+- [Entities](badevaerelse.md#entities) (173)
 - [Helpers](badevaerelse.md#helpers) (41)
 
 ---
@@ -96,7 +96,7 @@ Search keywords: `badevaerelse, bad`
 - `binary_sensor.badevaerelse_fugt_frisk` — 9 refs in 2 file(s)
 - `binary_sensor.badevaerelse_inde_1_occupancy` — 24 refs in 9 file(s)
 - `binary_sensor.badevaerelse_inde_2_occupancy` — 23 refs in 8 file(s)
-- `binary_sensor.badevaerelse_inde_occupancy` — 135 refs in 40 file(s)
+- `binary_sensor.badevaerelse_inde_occupancy` — 136 refs in 41 file(s)
 - `binary_sensor.badevaerelse_lys_on_effektiv` — 1 refs in 1 file(s)
 - `binary_sensor.badevaerelse_matter_spots_ok` — 12 refs in 5 file(s)
 - `binary_sensor.badevaerelse_natlys_aktiv` — 13 refs in 3 file(s)
@@ -104,7 +104,7 @@ Search keywords: `badevaerelse, bad`
 - `binary_sensor.badevaerelse_thread_lys_nede` — 8 refs in 2 file(s)
 - `binary_sensor.badevaerelse_tumbler_mistanke` — 2 refs in 2 file(s)
 - `binary_sensor.badevaerelse_visit_serious` — 15 refs in 6 file(s)
-- `binary_sensor.parasoll_badevaerelse` — 30 refs in 6 file(s)
+- `binary_sensor.parasoll_badevaerelse` — 31 refs in 7 file(s)
 - `binary_sensor.sove_gardin_bad_klar` — 13 refs in 4 file(s)
 
 ### `button.*`
@@ -270,6 +270,7 @@ Search keywords: `badevaerelse, bad`
 - `sensor.badevaerelse_timmerflotte_humidity` — 22 refs in 5 file(s)
 - `sensor.badevaerelse_timmerflotte_temperature` — 10 refs in 5 file(s)
 - `sensor.badevaerelse_tom_sluk_sekunder` — 3 refs in 1 file(s)
+- `sensor.fest_bad_doer_2t` — 5 refs in 3 file(s)
 - `sensor.parasoll_badevaerelse_battery` — 2 refs in 2 file(s)
 - `sensor.radiator_effekt_bad` — 2 refs in 2 file(s)
 

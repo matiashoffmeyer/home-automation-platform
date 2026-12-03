@@ -1,0 +1,120 @@
+# =============================================================================
+# Fest-aktivitet — fest set på bad-døren og køkken-kameraet (B336, 2026-11-30)
+# =============================================================================
+# user 30/11: "lots of short bathroom visits without shower is also a tell …
+# add party detection as a flag that's not used by any consumers for now and
+# use it to help the people counter. use tapo too for that."
+#
+# Hvorfor: festen 28/11 (12 gæster) blev ikke set af zone-massen
+# (binary_sensor.people_fest): 12 mennesker i open-plan er 2-5 optagne zoner,
+# 45-min-massen 2,3-3,1 hele aftenen (andre aftener op til 4,0). people_estimate
+# stod på 2. To kanaler skilte den ud:
+#   - bad-døren (binary_sensor.parasoll_badevaerelse), åbninger pr. 2 t:
+#     28/11 op til 29; 30 andre døgn max 15 (morgen-bad 1/11 09:00), uden for
+#     06-11 max 12 (22/11, 4 personer).
+#   - køkken-kameraet (binary_sensor.koekken_kamera_krop), on-flanker pr. time
+#     efter kl. 21: 28/11 40-93; andre aftener p50 0, p95 8, p99 24, max 51.
+# BEVIS (pr. minut, målt 31/10-30/11, døren har kun historik fra 31/10):
+#   a) døren ≥ 13 pr. 2 t, ikke 06-11 (morgen-bad)        → kun 28/11 fra 22:58
+#   b) kl. 18-04: kamera ≥ 30/t OG døren ≥ 8 pr. 2 t      → 28/11 fra 18:42
+#                                     (+ 4-11 min-klatter 15/11, 23/11, 26/11)
+#   c) kl. 21-04: kamera ≥ 30/t OG døren ≥ 6 pr. 2 t      → kun 28/11
+# HÆVET 30/11 (user: "up the limits. we only had one november party"): de
+# første tærskler (13 / 30+8 / 30+6) gav 4-11 min bevis 15/11, 23/11 og 26/11 —
+# kun delay_on holdt dem ude. Nu a) ≥ 15, b) kamera ≥ 40 + dør ≥ 10, c) kamera
+# ≥ 40 + dør ≥ 7: 0 bevis-minutter på de 30 andre døgn, 28/11 tænder 20:12.
+# Facit 30/11: der var ÉN fest i november → en 6-personers fest kan ikke skilles
+# ud endnu (en halveret regel ramte 7 almindelige aftener); kræver et facit.
+# FLAG: beviset har stået 15 min i træk (delay_on) og slipper 60 min efter
+# sidste bevis. Replay 30 døgn: ÉN episode, 28/11 20:06 → 29/11 03:11. Med
+# 10 min i stedet for 15 kom 26/11 20:13-21:14 med (falsk).
+# Kalibreret på ÉN fest — tærsklerne er konstanter her indtil næste fest giver
+# et facit; antals-faktoren er sliders (people_fest_aktivitet_*).
+#
+# FORBRUGERE: KUN people_estimate (fest-buddet + hold). Bevidst ingen lys,
+# guest_mode eller activity_state-gren (user-spec 30/11). Ny forbruger = spørg.
+# AirBnB: rene afledte sensorer, intet flag at rydde; i AirBnB tæller de gæsterne.
+# =============================================================================
+
+sensor:
+  # history_stats er DB-baseret → overlever genstart og template-reload.
+  - platform: history_stats
+    name: "Fest bad-doer 2t"
+    unique_id: fest_bad_doer_2t
+    entity_id: binary_sensor.parasoll_badevaerelse
+    state: "on"
+    type: count
+    start: "{{ now() - timedelta(hours=2) }}"
+    end: "{{ now() }}"
+
+  - platform: history_stats
+    name: "Fest koekken kamera 1t"
+    unique_id: fest_koekken_kamera_1t
+    entity_id: binary_sensor.koekken_kamera_krop
+    state: "on"
+    type: count
+    start: "{{ now() - timedelta(hours=1) }}"
+    end: "{{ now() }}"
+
+input_number:
+  # Antal under fest-aktivitet = max(minimum, faktor × bad-dør-åbninger pr. 2 t).
+  # 28/11: ~14 til stede (12 gæster + familien); døren 11 ved flagets start,
+  # median ~16, top 29 → 0,5 × top = 15 (people_gulv holder toppen til døren).
+  people_fest_aktivitet_pr_doer:
+    name: "People: personer pr. bad-dør-åbning (2 t) under fest"
+    min: 0.1
+    max: 2
+    step: 0.05
+    icon: mdi:door
+    mode: box
+
+  people_fest_aktivitet_min:
+    name: "People: mindst så mange under fest (bad/kamera)"
+    min: 0
+    max: 30
+    step: 1
+    icon: mdi:account-group
+    mode: box
+
+template:
+  - binary_sensor:
+      # Rå bevis — se headeren for a/b/c og målingerne.
+      - name: "Fest aktivitet bevis"
+        unique_id: fest_aktivitet_bevis
+        icon: mdi:party-popper
+        delay_on:
+          minutes: 15
+        state: >-
+          {% set d = states('sensor.fest_bad_doer_2t') | int(0) %}
+          {% set c = states('sensor.fest_koekken_kamera_1t') | int(0) %}
+          {% set h = now().hour %}
+          {{ (d >= 15 and not (6 <= h < 11))
+             or ((h >= 18 or h < 4) and c >= 40 and d >= 10)
+             or ((h >= 21 or h < 4) and c >= 40 and d >= 7) }}
+        attributes:
+          bad_doer_2t: "{{ states('sensor.fest_bad_doer_2t') | int(0) }}"
+          kamera_1t: "{{ states('sensor.fest_koekken_kamera_1t') | int(0) }}"
+
+      # Flaget: holder 60 min efter sidste bevis (split bevis/hold, ha_yaml.md).
+      - name: "Fest aktivitet"
+        unique_id: fest_aktivitet
+        icon: mdi:party-popper
+        # Templated: springes over ved første render efter reload/genstart
+        # (ha_yaml.md), så flaget starter på off i stedet for 60 min unknown.
+        delay_off: "{{ 3600 if this.state == 'on' else 0 }}"
+        state: "{{ is_state('binary_sensor.fest_aktivitet_bevis', 'on') }}"
+
+  - sensor:
+      # Fest-vejens bud fra bad/kamera — 0 når flaget er off. Læses af
+      # sensor.people_estimate_model.
+      - name: "Fest aktivitet antal"
+        unique_id: fest_aktivitet_antal
+        icon: mdi:account-group
+        unit_of_measurement: "personer"
+        state: >-
+          {% if is_state('binary_sensor.fest_aktivitet', 'on') %}
+            {{ [[states('input_number.people_fest_aktivitet_min') | int(8),
+                 (states('input_number.people_fest_aktivitet_pr_doer') | float(0.5)
+                  * states('sensor.fest_bad_doer_2t') | int(0)) | round(0) | int] | max,
+                30] | min }}
+          {% else %}0{% endif %}

@@ -46,10 +46,11 @@ from typing import Any
 import aiohttp
 from aiohttp import web
 
-VERSION = "0.1.7"
+VERSION = "0.1.11"
 RATE = 44100
 CHANNELS = 2
 FRAME = 4  # s16 stereo
+XF_MAX_MS = 12000  # crossfade ring (go-librespot crossfade_duration) = max length
 BPS = RATE * FRAME  # bytes of PCM per second
 CHUNK = BPS // 20  # 50 ms reads
 # go-librespot's pipe writer hands the kernel 8192 bytes per write (4096 s16
@@ -59,12 +60,33 @@ F_GETPIPE_SZ = getattr(fcntl, "F_GETPIPE_SZ", 1032)
 
 LOG = logging.getLogger("bro")
 
+
+def lan_interface(wanted: str | None) -> str | None:
+    """Det ønskede netkort hvis det findes, ellers det med default-ruten.
+    Navnet følger maskinen (NUC enp0s25, OptiPlex enp2s0): et fast navn der
+    ikke findes fik go-librespot til at dø hvert minut efter skiftet 27/11."""
+    if wanted and os.path.exists(f"/sys/class/net/{wanted}"):
+        return wanted
+    try:
+        with open("/proc/net/route", encoding="ascii") as f:
+            for line in f.readlines()[1:]:
+                felt = line.split()
+                if len(felt) > 1 and felt[1] == "00000000":
+                    if wanted:
+                        LOG.warning("netkort %s findes ikke - bruger %s", wanted, felt[0])
+                    return felt[0]
+    except OSError:
+        pass
+    return None
+
+
 DEFAULTS: dict[str, Any] = {
     "device_name": "Højttaler",
     "binary": "/usr/local/bin/go-librespot",
     "bitrate": 320,
     "normalisation": True,
-    "interface": "enp0s25",
+    "crossfade_s": 5.0,
+    "interface": "",
     "api_port": 38950,
     "speaker_host": "192.0.2.42",
     "volumio_port": 3000,
@@ -252,6 +274,13 @@ class Bro:
         self.lib_up = False
         self.events_up = False
         self.lib_restarts = 0
+        self.lib_proc: asyncio.subprocess.Process | None = None
+        self.lib_started = 0.0
+        # Crossfade follows the party mode (HA: /cmd/crossfade?v=1|0). The
+        # patched go-librespot switches it on SIGUSR1/SIGUSR2 without dropping
+        # the Connect session; GLR_CROSSFADE carries it across a restart.
+        self.crossfade = False
+        self.crossfade_len = float(self.o.get("crossfade_s") or 0)
         self.active = False
         self.status = "idle"  # idle | playing | paused | stopped
         self.user: str | None = None
@@ -344,6 +373,8 @@ class Bro:
             "pcm_mb": round(self.pcm_bytes / 1e6, 1),
             "max_laese_pause_s": round(self.max_read_gap, 2),
             "librespot_genstarter": self.lib_restarts,
+            "crossfade": self.crossfade if self.o.get("crossfade_s") else None,
+            "crossfade_s": self.crossfade_len,
             "session_nulstillet": self.resets,
             "buffer_toemninger": self.flushes,
             "droppet_gammel_lyd_s": round(self.dropped_bytes / BPS, 1),
@@ -1029,13 +1060,19 @@ class Bro:
             "external_volume": True,
             "volume_steps": 100,
             "normalisation_disabled": not self.o["normalisation"],
+            # Spotify-appens egne overgange gælder ikke Connect-enheder; go-librespot
+            # crossfader selv ved naturligt nummer-skift (skip/seek = hårdt klip).
+            # Ringen dimensioneres til MAX 12 s; længde og til/fra styres i drift
+            # (set_crossfade: crossfade_ms-filen + SIGUSR1/2, kun fest).
+            "crossfade_duration": XF_MAX_MS if self.o.get("crossfade_s") else 0,
             "zeroconf_enabled": True,
             "credentials": {"type": "zeroconf", "zeroconf": {"persist_credentials": True}},
             "server": {"enabled": True, "address": "127.0.0.1", "port": int(self.o["api_port"])},
             "log_level": "debug" if str(self.o["log_level"]).lower() == "debug" else "info",
         }
-        if self.o.get("interface"):
-            cfg["zeroconf_interfaces_to_advertise"] = [self.o["interface"]]
+        iface = lan_interface(self.o.get("interface"))
+        if iface:
+            cfg["zeroconf_interfaces_to_advertise"] = [iface]
         with open(os.path.join(cfg_dir, "config.yml"), "w", encoding="utf-8") as f:
             json.dump(cfg, f, indent=2, ensure_ascii=False)
         backoff = 2.0
@@ -1048,13 +1085,21 @@ class Bro:
                 stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.PIPE,
                 limit=CHUNK * 4,
+                env={
+                    **os.environ,
+                    "GLR_CROSSFADE": "1" if self.crossfade else "0",
+                    "GLR_CROSSFADE_FILE": self._xf_file(),
+                },
             )
+            self.lib_proc = proc
+            self.lib_started = time.monotonic()
             self.lib_up = True
             LOG.info("go-librespot startet (pid %s)", proc.pid)
             self.changed()
             pump = asyncio.ensure_future(self.pump(proc.stdout))
             logs = asyncio.ensure_future(self._librespot_logs(proc.stderr))
             rc = await proc.wait()
+            self.lib_proc = None
             pump.cancel()
             logs.cancel()
             self.lib_up = False
@@ -1068,6 +1113,32 @@ class Bro:
             backoff = 2.0 if time.monotonic() - started > 300 else min(backoff * 2, 60)
             LOG.warning("go-librespot stoppede (rc %s) - starter igen om %.0f s", rc, backoff)
             await asyncio.sleep(backoff)
+
+    def _xf_file(self) -> str:
+        path = os.path.join(self.data_dir, "librespot", "crossfade_ms")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(str(int(self.crossfade_len * 1000)))
+        return path
+
+    async def set_crossfade(self, on: bool, length: float | None = None) -> bool:
+        self.crossfade = on
+        if length is not None:
+            self.crossfade_len = max(0.5, min(XF_MAX_MS / 1000, length))
+        self._xf_file()
+        proc = self.lib_proc
+        if proc is None or proc.returncode is not None:
+            return True  # the next start picks it up via GLR_CROSSFADE
+        # The Go runtime installs the handler first thing in main(); before
+        # that a SIGUSR1 would kill it, so a fresh process gets a moment.
+        wait = 2.0 - (time.monotonic() - self.lib_started)
+        if wait > 0:
+            await asyncio.sleep(wait)
+        if proc is not self.lib_proc or proc.returncode is not None:
+            return True
+        proc.send_signal(signal.SIGUSR1 if self.crossfade else signal.SIGUSR2)
+        LOG.info("crossfade %s", "til" if self.crossfade else "fra")
+        self.changed()
+        return True
 
     async def _librespot_logs(self, stderr: asyncio.StreamReader) -> None:
         pat = re.compile(r'level=(\w+) msg="?(.*?)"?$')
@@ -1202,6 +1273,11 @@ class Bro:
         if not self._allowed(req):
             raise web.HTTPForbidden()
         name = req.match_info["name"]
+        # Every outside command is logged with its caller (28/11: a pause from
+        # HA's kitchen-microphone script looked like an unexplained drop-out in
+        # this log). Volume is chatty and changes nothing audible by itself.
+        if name != "volume":
+            LOG.info("Kommando udefra: %s fra %s", name, req.remote)
         ok = True
         if name in ("pause", "next", "prev"):
             ok = await self.lib_post(f"/player/{name}")
@@ -1221,6 +1297,14 @@ class Bro:
             except ValueError:
                 raise web.HTTPBadRequest(text="v=0-100") from None
             await self.lib_volume(pct)
+        elif name == "crossfade":
+            if not self.o.get("crossfade_s"):
+                raise web.HTTPConflict(text="crossfade_s = 0")
+            try:
+                length = float(req.query["s"]) if "s" in req.query else None
+            except ValueError:
+                raise web.HTTPBadRequest(text="s=sekunder") from None
+            ok = await self.set_crossfade(req.query.get("v", "") in ("1", "true", "on"), length)
         else:
             raise web.HTTPNotFound()
         return web.json_response({"ok": ok, **self.snapshot()})

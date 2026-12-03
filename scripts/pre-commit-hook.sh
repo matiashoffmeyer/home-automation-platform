@@ -302,6 +302,26 @@ if [ -f "$REPO_ROOT/scripts/ha_validate.py" ]; then
                 echo "beviset, så allowlist id'et i scripts/b103_scan.py med et HVORFOR." >&2
                 exit 1
             }
+            # Fejlklasse #34 (2026-12-03): kald efter en choose uden default kører
+            # på hvert tick/start-trigger (morgenrampen døde i 3 mdr.).
+            CHOOSE_OUT=$(python3 scripts/choose_tail_scan.py 2>&1) || {
+                echo "" >&2
+                echo "❌ COMMIT BLOKERET: kald efter choose: kører på hvert tick (#34)" >&2
+                echo "$CHOOSE_OUT" >&2
+                exit 1
+            }
+        fi
+        # 2026-12-03: fire mekaniske checks fra bugs 19/11-3/12 (knap-trigger
+        # der sluger første tryk, grace efter sluk #35, clampet slider læst
+        # direkte, ugyldig tile-feature). Testet på forældrene til 3814db27,
+        # 4cba9c7e, 7d819659, 8be6bef0 — fanger alle fire. ~1 s.
+        if echo "$STAGED_YAML" | grep -qE '^(automations|packages|script_pkg|dashboards)/'; then
+            HAZ_OUT=$(python3 scripts/hazard_scan.py 2>&1) || {
+                echo "" >&2
+                echo "❌ COMMIT BLOKERET: scripts/hazard_scan.py" >&2
+                echo "$HAZ_OUT" >&2
+                exit 1
+            }
         fi
         # Hazards as warning only (don't block commit, just inform)
         python3 scripts/ha_validate.py --files $STAGED_YAML --check hazards --quiet 2>&1 || true
